@@ -5,7 +5,6 @@
 import torch
 import triton
 import triton.language as tl
-from triton.runtime.errors import OutOfResources
 
 from .int4 import dequantize_int4
 from .int4_autotune import BASELINE, Int4Autotuner, KernelConfig, Trial, TuningKey
@@ -37,7 +36,6 @@ def _gemm(A, P, S, C, M: tl.constexpr, N: tl.constexpr, K: tl.constexpr,
              (m[:, None] < M) & (n[None, :] < N))
 
 
-
 def _launch(a, packed, scales, c, size, limit, config: KernelConfig) -> None:
     m, k = a.shape
     n, w = packed.shape
@@ -62,7 +60,8 @@ def _key(a, packed, scales, size) -> TuningKey:
 
 
 def _measure_factory(a, packed, scales, c, size, limit):
-    """Cold validation oracle on CPU, warm kernel-only timing on the CUDA stream."""
+    """Cold CPU oracle and warmed CUDA-stream timing (including launch gaps)."""
+    from triton.runtime.errors import OutOfResources
     # Decode on CPU independently of the fused Triton implementation and use
     # FP64 products of the rounded operands. This is intentionally expensive
     # and only used on a cache miss, not on ordinary inference.
@@ -75,6 +74,9 @@ def _measure_factory(a, packed, scales, c, size, limit):
 
     def measure(config: KernelConfig) -> Trial:
         try:
+            # Poison output outside timing: a partial write must not inherit
+            # a valid element from an earlier candidate or uninitialized memory.
+            c.fill_(float('nan'))
             _launch(a, packed, scales, c, size, limit, config)
             stream.synchronize()
             actual = c.cpu()
@@ -97,6 +99,12 @@ def _measure_factory(a, packed, scales, c, size, limit):
                 stop.record(stream)
                 stop.synchronize()
                 samples.append(start.elapsed_time(stop) / 10)
+            # Recheck the final timed output. Do not retain timings for a
+            # candidate whose result changed during repeated execution.
+            try:
+                torch.testing.assert_close(c.cpu(), reference, rtol=2e-4, atol=2e-4)
+            except AssertionError:
+                return Trial(config, 'numerical_mismatch', reason='Post-timing oracle mismatch')
             return Trial(config, 'accepted', tuple(samples))
         except OutOfResources as exc:
             # Compilation/launch resource limits may reject a tile. Never
