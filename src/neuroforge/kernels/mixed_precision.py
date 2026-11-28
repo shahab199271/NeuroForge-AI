@@ -47,7 +47,8 @@ def mixed_int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tenso
     FP16. Explicit modes select the requested operand dtype. The result and
     accumulator remain FP32; scales remain FP32 and stored bytes are unchanged.
     Activation conversion rejects overflow; weight saturation follows phase
-    3.4. FP32 output overflow is not prevented. Inference only.
+    3.4. FP32 output overflow is not prevented. Inference only. An optional
+    tuning session uses the selected operand dtype and requires explicit Triton.
     """
     _validate(a)
     _inference_only(a)
@@ -74,4 +75,5 @@ def mixed_int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tenso
     if dtype != a.dtype and not bool((a.float().abs() <= torch.finfo(dtype).max).all()):
         raise ValueError('Activation exceeds requested precision range')
     operands = a.to(dtype=dtype)
-    return int4_matmul(operands, packed, scales, group_size, backend=backend)
+    return int4_matmul(operands, packed, scales, group_size, backend=backend,
+                       autotuner=autotuner)
