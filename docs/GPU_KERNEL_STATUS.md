@@ -93,6 +93,10 @@ scoped strict Mypy and pip check passed. SciPy and Matplotlib produced
 [validation artifacts](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46139659756/artifacts/15261422030).
 PR 12 merged at `5172cafc80d64d7fd908124235844f87a16a924d`.
 Actual GPU acceptance and Compute Sanitizer execution remain pending.
+[CI 220](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46142801433)
+passed 310 tests, 100 skips and 4 warnings after the FP64 relative L2 fix.
+CPU-facing coverage was 86.30%; whole-kernel coverage was 58.78%.
+PR 14 merged at `435964263a85816b62ab2e56651936429a82e4fe`.
 
 ## Unverified and planned
 
@@ -102,6 +106,9 @@ as optimal. There is no demonstrated end-to-end Qwen replacement, trained
 model accuracy gain, measured GPU speedup or peak VRAM saving. Storage
 formulae and roofline estimates are analytical, not measurements.
 
-Planned: 3.7 quantized
-autotuning; 3.8 benchmarking. Model integration and full GPU validation
+Phase 3.7 introduces an opt-in, correctness-gated INT4 autotuning session.
+See [autotuning](GPU_KERNEL_PHASE3_AUTOTUNING.md). The default fixed
+launch remains unchanged. The new policy and cache are subject to CPU CI;
+GPU timing and candidate acceptance require real hardware. Phase 3.8 is
+planned for benchmarking. Model integration and full GPU validation
 remain distinct work items. See [validation protocol](GPU_VALIDATION.md).
