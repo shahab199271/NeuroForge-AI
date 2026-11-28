@@ -9,6 +9,7 @@ from typing import Literal
 import torch
 
 from .int4_gemm import int4_matmul
+from .int4_autotune import Int4Autotuner
 from .ops import _validate
 from .quantization import _inference_only
 
@@ -37,7 +38,8 @@ def _auto_dtype(dtype: torch.dtype, native_bf16: bool, fits_bf16: bool,
 
 def mixed_int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tensor,
                       group_size: int = 128, *, precision: Precision = 'input',
-                      backend: str = 'auto') -> torch.Tensor:
+                      backend: str = 'auto',
+                      autotuner: Int4Autotuner | None = None) -> torch.Tensor:
     """Compute packed INT4 GEMM with an explicit floating-point operand dtype.
 
     ``input`` preserves the phase 3.4 contract. ``auto`` optionally reduces
@@ -57,7 +59,8 @@ def mixed_int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tenso
                                            and precision not in _DTYPES):
         raise ValueError('Unknown precision policy')
     if precision == 'input':
-        return int4_matmul(a, packed, scales, group_size, backend=backend)
+        return int4_matmul(a, packed, scales, group_size, backend=backend,
+                           autotuner=autotuner)
     if not bool(torch.isfinite(a).all()):
         raise ValueError('Expected finite activations')
     if precision == 'auto':
