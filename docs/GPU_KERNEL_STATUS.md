@@ -108,7 +108,12 @@ formulae and roofline estimates are analytical, not measurements.
 
 Phase 3.7 introduces an opt-in, correctness-gated INT4 autotuning session.
 See [autotuning](GPU_KERNEL_PHASE3_AUTOTUNING.md). The default fixed
-launch remains unchanged. The new policy and cache are subject to CPU CI;
+launch remains unchanged. [CI 238](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46178115395)
+verified 344 passed, 103 skipped, 4 warnings, 100% policy-module coverage,
+88.63% CPU-facing coverage and 59.87% whole-kernel coverage.
+PR 15 merged at `88486f124619f468c213be598d050bc5bbe7ba9b`.
+Follow-up hardening adds reverse-order confirmation, output poisoning,
+post-timing checks and targeted cache invalidation; its CI is separate.
 GPU timing and candidate acceptance require real hardware. Phase 3.8 is
 planned for benchmarking. Model integration and full GPU validation
 remain distinct work items. See [validation protocol](GPU_VALIDATION.md).
