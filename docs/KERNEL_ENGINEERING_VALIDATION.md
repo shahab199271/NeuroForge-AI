@@ -55,7 +55,7 @@ modules. CPU jobs cannot execute GPU-only paths. A percentage is not
 evidence of GPU execution, device memory safety, or numerical correctness.
 CI 172 measured 56% combined line and branch coverage of the whole kernel
 package. The new gates require at least 55% whole-package coverage and 80%
-combined coverage of the nine CPU-facing modules (including their unexecuted
+combined coverage of the explicitly listed CPU-facing modules (including their unexecuted
 GPU dispatch branches). These are initial conservative regression floors,
 not target completion percentages. Both scopes remain visible.
 
@@ -78,6 +78,11 @@ scoped strict Mypy and pip check passed. SciPy and Matplotlib produced
 [validation artifacts](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46139659756/artifacts/15261422030).
 PR 12 merged at `5172cafc80d64d7fd908124235844f87a16a924d`.
 Actual GPU acceptance and Compute Sanitizer execution remain pending.
+[CI 220](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46142801433)
+verified 310 passing tests, 100 skips, 4 warnings, 86.30% CPU-facing coverage
+and 58.78% whole-kernel coverage after the relative L2 correction.
+Phase 3.7 adds the CPU-testable autotuning policy to the coverage gate and
+strict Mypy scope. See [autotuning](GPU_KERNEL_PHASE3_AUTOTUNING.md).
 
 ## Additional hardening
 
