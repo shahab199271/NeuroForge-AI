@@ -11,7 +11,6 @@ from __future__ import annotations
 import math
 from collections import OrderedDict
 from dataclasses import dataclass
-from statistics import median
 from threading import RLock
 from typing import Callable, Literal
 
@@ -66,7 +65,15 @@ class Trial:
 
     @property
     def median_ms(self) -> float | None:
-        return float(median(self.samples_ms)) if self.samples_ms else None
+        if not self.samples_ms:
+            return None
+        ordered = sorted(self.samples_ms)
+        mid = len(ordered) // 2
+        if len(ordered) % 2:
+            return float(ordered[mid])
+        lo, hi = ordered[mid - 1], ordered[mid]
+        # Avoid overflow when averaging two finite positive samples.
+        return float(lo + (hi - lo) / 2)
 
 
 @dataclass(frozen=True)
@@ -74,40 +81,58 @@ class TuningResult:
     key: TuningKey
     selected: KernelConfig
     trials: tuple[Trial, ...]
+    confirmation: tuple[Trial, ...] = ()
+
+
+def _checked_trial(config: KernelConfig, measure: Callable[[KernelConfig], Trial]) -> Trial:
+    trial = measure(config)
+    if trial.config != config:
+        raise ValueError('Trial configuration does not match request')
+    if trial.status == 'accepted':
+        if (not trial.samples_ms
+                or any(not math.isfinite(x) or x <= 0 for x in trial.samples_ms)):
+            raise ValueError('Accepted trials require finite positive timing samples')
+    elif trial.status in ('numerical_mismatch', 'resource_limit'):
+        if trial.samples_ms or not trial.reason:
+            raise ValueError('Rejected trials require a reason and no timings')
+    else:
+        raise ValueError('Unknown trial status')
+    if config == BASELINE and trial.status != 'accepted':
+        raise RuntimeError(f'Fixed INT4 baseline failed validation: {trial.reason}')
+    return trial
+
+
+def _latency(trial: Trial) -> float:
+    value = trial.median_ms
+    assert value is not None
+    return value
+
+
+def _improves(candidate: Trial, baseline: Trial) -> bool:
+    # Division avoids underflow when multiplying a tiny positive baseline
+    # by the margin. Equal or slower candidates never replace the baseline.
+    return _latency(candidate) / _latency(baseline) < 0.97
 
 
 def select_config(key: TuningKey, measure: Callable[[KernelConfig], Trial]) -> TuningResult:
-    """Require the fixed baseline to pass, then rank numerically valid trials.
+    """Rank valid trials; confirm an apparent winner in reverse order.
 
-    A candidate must improve the baseline by more than 3% to replace it.
-    This conservative margin is a noise guard, not a significance test.
-    Unexpected runtime failures propagate to the caller.
+    Require more than 3% improvement in both comparisons. Recheck the
+    winner and then the baseline to reduce first-pass timing/order bias.
+    This is a conservative heuristic, not a significance test.
     """
-    trials = []
-    for config in CANDIDATES:
-        trial = measure(config)
-        if trial.config != config:
-            raise ValueError('Trial configuration does not match request')
-        if trial.status == 'accepted':
-            if (not trial.samples_ms
-                    or any(not math.isfinite(x) or x <= 0 for x in trial.samples_ms)):
-                raise ValueError('Accepted trials require finite positive timing samples')
-        elif trial.status in ('numerical_mismatch', 'resource_limit'):
-            if trial.samples_ms or not trial.reason:
-                raise ValueError('Rejected trials require a reason and no timings')
-        else:
-            raise ValueError('Unknown trial status')
-        if config == BASELINE and trial.status != 'accepted':
-            raise RuntimeError(f'Fixed INT4 baseline failed validation: {trial.reason}')
-        trials.append(trial)
-    baseline_ms = trials[0].median_ms
-    assert baseline_ms is not None
-    valid = [trial for trial in trials if trial.status == 'accepted']
-    best = min(valid, key=lambda t: float(median(t.samples_ms)))
-    best_ms = best.median_ms
-    assert best_ms is not None
-    chosen = best.config if best_ms < 0.97 * baseline_ms else BASELINE
-    return TuningResult(key, chosen, tuple(trials))
+    trials = tuple(_checked_trial(config, measure) for config in CANDIDATES)
+    baseline = trials[0]
+    best = min((t for t in trials if t.status == 'accepted'), key=_latency)
+    if best.config == BASELINE or not _improves(best, baseline):
+        return TuningResult(key, BASELINE, trials)
+    # Reverse the relative order of the first comparison. Do not select
+    # a runner-up using unconfirmed timings if the winner is unstable.
+    winner_again = _checked_trial(best.config, measure)
+    baseline_again = _checked_trial(BASELINE, measure)
+    selected = (best.config if winner_again.status == 'accepted'
+                and _improves(winner_again, baseline_again) else BASELINE)
+    return TuningResult(key, selected, trials, (winner_again, baseline_again))
 
 
 class Int4Autotuner:
@@ -141,6 +166,11 @@ class Int4Autotuner:
         """Immutable snapshot, ordered from least to most recently used."""
         with self._lock:
             return tuple(self._cache.values())
+
+    def invalidate(self, key: TuningKey) -> bool:
+        """Remove one workload so the next call validates and measures again."""
+        with self._lock:
+            return self._cache.pop(key, None) is not None
 
     def clear(self) -> None:
         with self._lock:
