@@ -2,7 +2,9 @@
 # Maintainer: Shahab Baloochi
 
 """CPU policy tests use synthetic timing samples, never GPU measurements."""
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import Barrier
 
 import pytest
 import torch
@@ -160,3 +162,111 @@ def test_explicit_opt_in_and_cpu_contract():
     with pytest.raises(RuntimeError, match='Triton'):
         int4_matmul(a, packed, scales, 3, backend='triton', autotuner=tuner)
     assert tuner.reports() == ()
+
+
+def test_even_median_avoids_overflow():
+    trial = Trial(BASELINE, 'accepted', (1.6e308, 1.7e308))
+    assert trial.median_ms == pytest.approx(1.65e308)
+    assert Trial(BASELINE, 'accepted', (5e-324, 5e-324)).median_ms == 5e-324
+
+
+def test_confirmation_reverses_order_and_records_both_trials():
+    calls = []
+    winner = CANDIDATES[2]
+
+    def measure(config):
+        calls.append(config)
+        return _accepted(config, 0.8 if config == winner else 1.0)
+
+    result = select_config(_key(), measure)
+    assert calls == list(CANDIDATES) + [winner, BASELINE]
+    assert result.selected == winner
+    assert tuple(t.config for t in result.confirmation) == (winner, BASELINE)
+    assert result.confirmation[0].median_ms == 0.8
+
+
+@pytest.mark.parametrize('second_pass', ['slow', 'numerical_mismatch', 'resource_limit',
+                                         'baseline_faster', 'tie'])
+def test_unstable_winner_keeps_baseline(second_pass):
+    winner = CANDIDATES[1]
+    calls = []
+
+    def measure(config):
+        calls.append(config)
+        if len(calls) <= len(CANDIDATES):
+            return _accepted(config, 0.5 if config == winner else 1.)
+        if config == BASELINE:
+            return _accepted(config, 0.4 if second_pass == 'baseline_faster' else 1.)
+        if second_pass in ('numerical_mismatch', 'resource_limit'):
+            return Trial(config, second_pass, reason='synthetic rejection')
+        return _accepted(config, {'slow': 1.1, 'tie': 1.,
+                                  'baseline_faster': 0.5}[second_pass])
+
+    result = select_config(_key(), measure)
+    assert result.selected == BASELINE
+    assert len(result.confirmation) == 2
+
+
+def test_confirmation_baseline_failure_does_not_cache():
+    tuner = Int4Autotuner()
+    calls = []
+
+    def measure(config):
+        calls.append(config)
+        if len(calls) > len(CANDIDATES) and config == BASELINE:
+            return Trial(config, 'numerical_mismatch', reason='synthetic confirmation failure')
+        return _accepted(config, 0.5 if config == CANDIDATES[1] else 1.)
+
+    with pytest.raises(RuntimeError, match='baseline'):
+        tuner.resolve(_key(), measure)
+    assert tuner.reports() == ()
+    assert tuner.resolve(_key(), _accepted).selected == BASELINE
+
+
+def test_equal_candidates_prefer_baseline_without_confirmation():
+    result = select_config(_key(), _accepted)
+    assert result.selected == BASELINE
+    assert result.confirmation == ()
+
+
+def test_tied_faster_candidates_use_stable_candidate_order():
+    result = select_config(_key(), lambda c: _accepted(c, 1. if c == BASELINE else 0.5))
+    assert result.selected == CANDIDATES[1]
+
+
+def test_small_positive_timings_do_not_change_equal_baseline():
+    result = select_config(_key(), lambda c: _accepted(c, 5e-324))
+    assert result.selected == BASELINE
+
+
+def test_targeted_cache_invalidation():
+    tuner = Int4Autotuner()
+    other = replace(_key(), n=99)
+    first = tuner.resolve(_key(), _accepted)
+    second = tuner.resolve(other, _accepted)
+    assert tuner.invalidate(_key())
+    assert not tuner.invalidate(_key())
+    assert tuner.reports() == (second,)
+    assert tuner.resolve(other, _accepted) is second
+    assert tuner.resolve(_key(), _accepted) is not first
+
+
+def test_concurrent_same_key_is_tuned_only_once():
+    tuner = Int4Autotuner()
+    barrier = Barrier(4)
+    calls = []
+
+    def measure(config):
+        calls.append(config)
+        return _accepted(config)
+
+    def resolve():
+        barrier.wait(timeout=10)
+        return tuner.resolve(_key(), measure)
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = [executor.submit(resolve) for _ in range(4)]
+        results = [f.result(timeout=10) for f in futures]
+    assert calls == list(CANDIDATES)
+    assert all(r is results[0] for r in results)
+    assert len(tuner.reports()) == 1
