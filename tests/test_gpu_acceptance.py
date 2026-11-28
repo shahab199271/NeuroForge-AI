@@ -109,7 +109,9 @@ def test_gpu_autotuning_acceptance(gpu, dtype):
         if t.status == 'accepted':
             assert len(t.samples_ms) == 5
             assert all(v > 0 for v in t.samples_ms)
-    z = int4_matmul(a, p, s, 7, backend='triton', autotuner=tuner)
+    precision = {torch.float32: 'fp32', torch.float16: 'fp16', torch.bfloat16: 'bf16'}[dtype]
+    z = mixed_int4_matmul(a, p, s, 7, precision=precision,
+                          backend='triton', autotuner=tuner)
     torch.cuda.synchronize()
     assert tuner.reports()[0] is report
     torch.testing.assert_close(z, y, rtol=0, atol=0)
