@@ -8,7 +8,7 @@ Maintained by **Shahab Baloochi**
 
 [![Python quality checks](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)](LICENSE)
-[![Development status](https://img.shields.io/badge/Phase-3.6%2B-2563EB?style=flat-square)](docs/GPU_KERNEL_STATUS.md)
+[![Development status](https://img.shields.io/badge/Phase-3.7%20experimental-2563EB?style=flat-square)](docs/GPU_KERNEL_STATUS.md)
 
 **Core computing & model engineering**
 
@@ -39,12 +39,12 @@ Maintained by **Shahab Baloochi**
 
 | Passing tests | Generated examples | CPU-facing coverage | Numerical configurations |
 | :---: | :---: | :---: | :---: |
-| **308** | **1,800** | **86.16%** | **48** |
+| **310** | **1,800** | **86.30%** | **48** |
 | 0 failed · 100 skipped | 9 Hypothesis properties | Lines + branches | SciPy / Matplotlib |
 
-**Whole kernel coverage:** 58.50% · **Reproducibility:** two identical 144-row reports · **GPU runtime validation:** pending
+**Whole kernel coverage:** 58.78% · **Reproducibility:** two identical 144-row reports · **GPU runtime validation:** pending
 
-[Verified CI #189](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46139659756) · [Scientific reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46139659756/artifacts/15261422030) · [Validation protocol](docs/KERNEL_ENGINEERING_VALIDATION.md)
+[Verified CI #220](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46142801433) · [Scientific reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46142801433/artifacts/15262153148) · [Validation protocol](docs/KERNEL_ENGINEERING_VALIDATION.md)
 
 <sub>Metrics are a recorded CPU CI snapshot, not live coverage or GPU benchmark results. Technology badges describe the implementation and engineering stack; CUDA/Triton runtime and sanitizer results are not yet verified.</sub>
 
@@ -65,20 +65,20 @@ An open-source engineering project for **LLM compression, GPU kernel development
 
 ### Verified CPU validation
 
-[CI #189](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46139659756) ·
-[merged PR #12](https://github.com/shahab199271/NeuroForge-AI/pull/12) ·
-[validation reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46139659756/artifacts/15261422030)
+[CI #220](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46142801433) ·
+[merged PR #14](https://github.com/shahab199271/NeuroForge-AI/pull/14) ·
+[validation reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46142801433/artifacts/15262153148)
 
 | Evidence | Result |
 | --- | ---: |
-| Full pytest suite | 308 passed, 100 skipped, 0 failed |
+| Full pytest suite | 310 passed, 100 skipped, 0 failed |
 | Hypothesis generated examples | 1,800 passed in the dedicated run |
 | Repeated contract and stress tests | 41 passed |
-| CPU-facing kernel coverage (lines + branches) | 86.16% |
-| Whole kernel coverage (including GPU-only code) | 58.50% |
+| CPU-facing kernel coverage (lines + branches) | 86.30% |
+| Whole kernel coverage (including GPU-only code) | 58.78% |
 | Reproducibility | Two identical 144-row reports |
 | SciPy/Matplotlib reporting | 48 matched configurations |
-| Ruff, scoped strict Mypy, pip check | Passed |
+| Ruff, scoped strict Mypy (recorded CI scope), pip check | Passed |
 
 The CI run used CPU execution; skipped tests include GPU paths. Coverage
 does not establish GPU correctness or performance. The kernel lab is not
@@ -138,6 +138,7 @@ Triton paths target NVIDIA Ampere or newer.
 | 3.4 | Fused packed INT4 weight-only GEMM, FP32 accumulation | CPU CI passed; GPU pending |
 | 3.5 | Explicit FP32/FP16/BF16 operand policies, fixed FP32 accumulation | CPU CI passed; GPU pending |
 | 3.6 | FP64 error decomposition and synthetic diagnostic sweep | CPU CI passed; GPU pending |
+| 3.7 | Opt-in INT4 tile/warp/stage tuning, correctness gate and bounded LRU cache | Experimental; GPU pending |
 
 The fused kernel decodes and scales weight tiles inside GEMM rather than
 materializing a full decoded weight matrix. It uses floating-point dot
@@ -154,6 +155,7 @@ improvement is claimed.
 - [Fused INT4 GEMM](docs/GPU_KERNEL_PHASE3_INT4_GEMM.md)
 - [Mixed precision policies](docs/GPU_KERNEL_PHASE3_MIXED_PRECISION.md)
 - [Quantization error analysis](docs/GPU_KERNEL_PHASE3_ERROR_ANALYSIS.md)
+- [Opt-in INT4 kernel autotuning](docs/GPU_KERNEL_PHASE3_AUTOTUNING.md)
 - [GPU environment and validation protocol](docs/GPU_VALIDATION.md)
 - [Capability and evidence register](docs/GPU_KERNEL_STATUS.md)
 
@@ -170,7 +172,10 @@ GPU validation stack, follow the validation protocol rather than installing
 an arbitrary standalone Triton version.
 
 Run numerical diagnostics with `python -m neuroforge.quantization_error_sweep`.
-Next: quantized autotuning (3.7) and advanced benchmarking (3.8).
+Phase 3.7 provides an opt-in tuning session with seven launch candidates,
+CPU FP64 correctness checks and CUDA-event timing. Default fixed launch
+is unchanged. See [autotuning](docs/GPU_KERNEL_PHASE3_AUTOTUNING.md).
+Next: GPU acceptance and advanced benchmarking (3.8).
 
 ## Setup
 

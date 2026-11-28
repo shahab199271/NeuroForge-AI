@@ -12,7 +12,7 @@ from typing import Any
 CPU_MODULES = frozenset({
     '__init__.py', 'ops.py', 'advanced.py', 'quantization.py',
     'group_quantization.py', 'int4.py', 'int4_gemm.py',
-    'mixed_precision.py', 'error_analysis.py',
+    'mixed_precision.py', 'error_analysis.py', 'int4_autotune.py',
 })
 
 

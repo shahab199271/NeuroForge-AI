@@ -21,7 +21,7 @@ def _report():
 def test_weighted_coverage():
     result = coverage_summary(_report())
     assert result['cpu_facing_combined_percent'] == 80
-    assert result['whole_kernel_combined_percent'] == 72
+    assert result['whole_kernel_combined_percent'] == pytest.approx(80 * len(CPU_MODULES) / (len(CPU_MODULES) + 1))
 
 
 def test_reject_missing_or_nonbranch_report():

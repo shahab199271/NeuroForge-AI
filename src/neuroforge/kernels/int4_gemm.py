@@ -11,19 +11,28 @@ import torch
 
 from .group_quantization import _groups
 from .int4 import dequantize_int4
+from .int4_autotune import Int4Autotuner
 from .ops import _backend, _validate
 from .quantization import _MIN_SCALE, _inference_only
 
 
 def int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tensor,
-                group_size: int = 128, *, backend: str = 'auto') -> torch.Tensor:
+                group_size: int = 128, *, backend: str = 'auto',
+                autotuner: Int4Autotuner | None = None) -> torch.Tensor:
     """Compute A @ W.T for A [M,K] and packed W [N,ceil(K/2)].
 
     Reconstructed weights saturate to the finite range of A.dtype, then round
     to A.dtype before the dot product. Returns FP32 (not clamped). Inference
     only. Validation synchronizes CUDA; the Triton dot path never materializes
-    a full decoded weight matrix. The torch reference does.
+    a full decoded weight matrix. The torch reference does. Pass a session
+    Int4Autotuner with backend='triton' to opt into measured tile selection;
+    the first call for a key builds a CPU reference and times GPU candidates.
     """
+    if autotuner is not None:
+        if not isinstance(autotuner, Int4Autotuner):
+            raise TypeError('Expected an Int4Autotuner session')
+        if backend != 'triton':
+            raise ValueError('Autotuning requires explicit backend=triton')
     _validate(a)
     _inference_only(a)
     if a.ndim != 2:
@@ -57,7 +66,8 @@ def int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tensor,
                     raise RuntimeError('BF16 not supported on this device')
                 return _reference(a, packed, scales, group_size, limit)
         from .int4_gemm_triton import run_matmul
-        return run_matmul(a, packed, scales, min(group_size, k), limit)
+        return run_matmul(a, packed, scales, min(group_size, k), limit,
+                          autotuner=autotuner)
     return _reference(a, packed, scales, group_size, limit)
 
 

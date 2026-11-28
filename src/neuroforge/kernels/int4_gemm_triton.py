@@ -5,6 +5,10 @@
 import torch
 import triton
 import triton.language as tl
+from triton.runtime.errors import OutOfResources
+
+from .int4 import dequantize_int4
+from .int4_autotune import BASELINE, Int4Autotuner, KernelConfig, Trial, TuningKey
 
 
 @triton.jit
@@ -33,16 +37,97 @@ def _gemm(A, P, S, C, M: tl.constexpr, N: tl.constexpr, K: tl.constexpr,
              (m[:, None] < M) & (n[None, :] < N))
 
 
-def run_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tensor,
-               size: int, limit: float) -> torch.Tensor:
-    a, packed, scales = a.contiguous(), packed.contiguous(), scales.contiguous()
+
+def _launch(a, packed, scales, c, size, limit, config: KernelConfig) -> None:
     m, k = a.shape
     n, w = packed.shape
+    bm, bn, bk = config.block_m, config.block_n, config.block_k
+    _gemm[(triton.cdiv(m, bm), triton.cdiv(n, bn))](
+        a, packed, scales, c, m, n, k, w, scales.shape[1], size, limit,
+        bm, bn, bk, num_warps=config.num_warps, num_stages=config.num_stages,
+    )
+
+
+def _key(a, packed, scales, size) -> TuningKey:
+    props = torch.cuda.get_device_properties(a.device)
+    m, k = a.shape
+    return TuningKey(
+        device_index=torch.cuda.current_device(), device_name=props.name,
+        capability=(props.major, props.minor), multiprocessors=props.multi_processor_count,
+        torch_version=str(torch.__version__), cuda_version=str(torch.version.cuda),
+        triton_version=str(triton.__version__), dtype=str(a.dtype),
+        m=m, n=packed.shape[0], k=k, group_size=size,
+        alignment=(a.data_ptr() % 16, packed.data_ptr() % 16, scales.data_ptr() % 16),
+    )
+
+
+def _measure_factory(a, packed, scales, c, size, limit):
+    """Cold validation oracle on CPU, warm kernel-only timing on the CUDA stream."""
+    # Decode on CPU independently of the fused Triton implementation and use
+    # FP64 products of the rounded operands. This is intentionally expensive
+    # and only used on a cache miss, not on ordinary inference.
+    weights = dequantize_int4(packed.cpu(), scales.cpu(), a.shape[1], size,
+                             backend='torch').clamp(-limit, limit).to(a.dtype)
+    reference = (a.cpu().double() @ weights.double().T).float()
+    if not bool(torch.isfinite(reference).all()):
+        raise ValueError('Autotuning requires a finite FP32 reference output')
+    stream = torch.cuda.current_stream(a.device)
+
+    def measure(config: KernelConfig) -> Trial:
+        try:
+            _launch(a, packed, scales, c, size, limit, config)
+            stream.synchronize()
+            actual = c.cpu()
+            try:
+                torch.testing.assert_close(actual, reference, rtol=2e-4, atol=2e-4)
+            except AssertionError:
+                return Trial(config, 'numerical_mismatch', reason='FP64 operand oracle mismatch')
+            # Exclude first launch/JIT and CPU transfers. Reuse output storage
+            # and time ten launches per sample, five samples per candidate.
+            for _ in range(3):
+                _launch(a, packed, scales, c, size, limit, config)
+            stream.synchronize()
+            start = torch.cuda.Event(enable_timing=True)
+            stop = torch.cuda.Event(enable_timing=True)
+            samples = []
+            for _ in range(5):
+                start.record(stream)
+                for _ in range(10):
+                    _launch(a, packed, scales, c, size, limit, config)
+                stop.record(stream)
+                stop.synchronize()
+                samples.append(start.elapsed_time(stop) / 10)
+            return Trial(config, 'accepted', tuple(samples))
+        except OutOfResources as exc:
+            # Compilation/launch resource limits may reject a tile. Never
+            # swallow arbitrary CUDA errors, illegal accesses or OOM failures.
+            return Trial(config, 'resource_limit', reason=str(exc))
+
+    return measure
+
+
+def run_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tensor,
+               size: int, limit: float, *,
+               autotuner: Int4Autotuner | None = None) -> torch.Tensor:
+    a, packed, scales = a.contiguous(), packed.contiguous(), scales.contiguous()
+    m, _ = a.shape
+    n = packed.shape[0]
     c = torch.empty((m, n), dtype=torch.float32, device=a.device)
-    bm, bn, bk = 16, 32, 32
     with torch.cuda.device(a.device):
-        _gemm[(triton.cdiv(m, bm), triton.cdiv(n, bn))](
-            a, packed, scales, c, m, n, k, w, scales.shape[1], size, limit,
-            bm, bn, bk, num_warps=4, num_stages=2,
-        )
+        config = BASELINE
+        if autotuner is not None:
+            if torch.cuda.is_current_stream_capturing():
+                raise RuntimeError('INT4 autotuning is not supported during CUDA graph capture')
+            key = _key(a, packed, scales, size)
+            # Delay constructing the CPU oracle until resolve actually misses.
+            measure = None
+
+            def trial(candidate: KernelConfig) -> Trial:
+                nonlocal measure
+                if measure is None:
+                    measure = _measure_factory(a, packed, scales, c, size, limit)
+                return measure(candidate)
+
+            config = autotuner.resolve(key, trial).selected
+        _launch(a, packed, scales, c, size, limit, config)
     return c

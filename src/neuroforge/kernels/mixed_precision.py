@@ -9,6 +9,7 @@ from typing import Literal
 import torch
 
 from .int4_gemm import int4_matmul
+from .int4_autotune import Int4Autotuner
 from .ops import _validate
 from .quantization import _inference_only
 
@@ -37,7 +38,8 @@ def _auto_dtype(dtype: torch.dtype, native_bf16: bool, fits_bf16: bool,
 
 def mixed_int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tensor,
                       group_size: int = 128, *, precision: Precision = 'input',
-                      backend: str = 'auto') -> torch.Tensor:
+                      backend: str = 'auto',
+                      autotuner: Int4Autotuner | None = None) -> torch.Tensor:
     """Compute packed INT4 GEMM with an explicit floating-point operand dtype.
 
     ``input`` preserves the phase 3.4 contract. ``auto`` optionally reduces
@@ -45,7 +47,8 @@ def mixed_int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tenso
     FP16. Explicit modes select the requested operand dtype. The result and
     accumulator remain FP32; scales remain FP32 and stored bytes are unchanged.
     Activation conversion rejects overflow; weight saturation follows phase
-    3.4. FP32 output overflow is not prevented. Inference only.
+    3.4. FP32 output overflow is not prevented. Inference only. An optional
+    tuning session uses the selected operand dtype and requires explicit Triton.
     """
     _validate(a)
     _inference_only(a)
@@ -57,7 +60,8 @@ def mixed_int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tenso
                                            and precision not in _DTYPES):
         raise ValueError('Unknown precision policy')
     if precision == 'input':
-        return int4_matmul(a, packed, scales, group_size, backend=backend)
+        return int4_matmul(a, packed, scales, group_size, backend=backend,
+                           autotuner=autotuner)
     if not bool(torch.isfinite(a).all()):
         raise ValueError('Expected finite activations')
     if precision == 'auto':
@@ -71,4 +75,5 @@ def mixed_int4_matmul(a: torch.Tensor, packed: torch.Tensor, scales: torch.Tenso
     if dtype != a.dtype and not bool((a.float().abs() <= torch.finfo(dtype).max).all()):
         raise ValueError('Activation exceeds requested precision range')
     operands = a.to(dtype=dtype)
-    return int4_matmul(operands, packed, scales, group_size, backend=backend)
+    return int4_matmul(operands, packed, scales, group_size, backend=backend,
+                       autotuner=autotuner)

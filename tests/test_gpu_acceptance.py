@@ -14,6 +14,8 @@ from neuroforge.kernels.quantization import quantize_int8, dequantize_int8
 from neuroforge.kernels.group_quantization import quantize_grouped, dequantize_grouped
 from neuroforge.kernels.int4 import pack_int4, unpack_int4, quantize_int4, dequantize_int4
 from neuroforge.kernels.mixed_precision import mixed_int4_matmul
+from neuroforge.kernels.int4_autotune import BASELINE, CANDIDATES, Int4Autotuner
+from neuroforge.kernels.int4_gemm import int4_matmul
 
 pytestmark = pytest.mark.skipif(
     os.environ.get('NEUROFORGE_REQUIRE_GPU') != '1',
@@ -84,3 +86,32 @@ def test_gpu_quantization_acceptance(gpu, group):
         ref = (a.to(dtype).cpu().double() @ y.to(dtype).cpu().double().T).float()
         torch.cuda.synchronize()
         torch.testing.assert_close(out.cpu(), ref, rtol=5e-4, atol=5e-4)
+
+
+@pytest.mark.parametrize('dtype', [torch.float32, torch.float16, torch.bfloat16])
+def test_gpu_autotuning_acceptance(gpu, dtype):
+    rng = torch.Generator().manual_seed(87)
+    a = torch.randn(17, 130, generator=rng)[:, ::2].to(gpu, dtype)
+    w = torch.randn(33, 65, generator=rng).to(gpu)
+    p, s = quantize_int4(w, 7, backend='torch')
+    tuner = Int4Autotuner()
+    y = int4_matmul(a, p, s, 7, backend='triton', autotuner=tuner)
+    decoded = dequantize_int4(p, s, 65, 7, backend='torch').cpu().to(dtype)
+    ref = (a.cpu().double() @ decoded.double().T).float()
+    torch.cuda.synchronize()
+    torch.testing.assert_close(y.cpu(), ref, rtol=2e-4, atol=2e-4)
+    report, = tuner.reports()
+    assert report.trials[0].config == BASELINE
+    assert report.trials[0].status == 'accepted'
+    assert len(report.trials) == len(CANDIDATES)
+    assert any(t.config == report.selected and t.status == 'accepted' for t in report.trials)
+    for t in report.trials:
+        if t.status == 'accepted':
+            assert len(t.samples_ms) == 5
+            assert all(v > 0 for v in t.samples_ms)
+    precision = {torch.float32: 'fp32', torch.float16: 'fp16', torch.bfloat16: 'bf16'}[dtype]
+    z = mixed_int4_matmul(a, p, s, 7, precision=precision,
+                          backend='triton', autotuner=tuner)
+    torch.cuda.synchronize()
+    assert tuner.reports()[0] is report
+    torch.testing.assert_close(z, y, rtol=0, atol=0)
