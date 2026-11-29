@@ -89,14 +89,15 @@ def test_gpu_quantization_acceptance(gpu, group):
 
 
 @pytest.mark.parametrize('dtype', [torch.float32, torch.float16, torch.bfloat16])
-def test_gpu_autotuning_acceptance(gpu, dtype):
+@pytest.mark.parametrize('m,n,k,group', [(1, 5, 1, 8), (17, 33, 65, 7), (3, 9, 129, 128)])
+def test_gpu_autotuning_acceptance(gpu, dtype, m, n, k, group):
     rng = torch.Generator().manual_seed(87)
-    a = torch.randn(17, 130, generator=rng)[:, ::2].to(gpu, dtype)
-    w = torch.randn(33, 65, generator=rng).to(gpu)
-    p, s = quantize_int4(w, 7, backend='torch')
+    a = torch.randn(m, 2 * k, generator=rng).to(gpu, dtype)[:, ::2]
+    w = torch.randn(n, k, generator=rng).to(gpu)
+    p, s = quantize_int4(w, group, backend='torch')
     tuner = Int4Autotuner()
-    y = int4_matmul(a, p, s, 7, backend='triton', autotuner=tuner)
-    decoded = dequantize_int4(p, s, 65, 7, backend='torch').cpu().to(dtype)
+    y = int4_matmul(a, p, s, group, backend='triton', autotuner=tuner)
+    decoded = dequantize_int4(p, s, k, group, backend='torch').cpu().to(dtype)
     ref = (a.cpu().double() @ decoded.double().T).float()
     torch.cuda.synchronize()
     torch.testing.assert_close(y.cpu(), ref, rtol=2e-4, atol=2e-4)
@@ -105,13 +106,25 @@ def test_gpu_autotuning_acceptance(gpu, dtype):
     assert report.trials[0].status == 'accepted'
     assert len(report.trials) == len(CANDIDATES)
     assert any(t.config == report.selected and t.status == 'accepted' for t in report.trials)
-    for t in report.trials:
+    assert report.key.group_size == min(group, k)
+    if report.confirmation:
+        winner, baseline = report.confirmation
+        assert baseline.config == BASELINE and baseline.status == 'accepted'
+        if report.selected != BASELINE:
+            assert winner.config == report.selected and winner.status == 'accepted'
+            assert winner.median_ms / baseline.median_ms < 0.97
+    for t in (*report.trials, *report.confirmation):
         if t.status == 'accepted':
             assert len(t.samples_ms) == 5
             assert all(v > 0 for v in t.samples_ms)
     precision = {torch.float32: 'fp32', torch.float16: 'fp16', torch.bfloat16: 'bf16'}[dtype]
-    z = mixed_int4_matmul(a, p, s, 7, precision=precision,
+    z = mixed_int4_matmul(a, p, s, group, precision=precision,
                           backend='triton', autotuner=tuner)
     torch.cuda.synchronize()
     assert tuner.reports()[0] is report
     torch.testing.assert_close(z, y, rtol=0, atol=0)
+    # Same key, changed activation values: verify reuse on a second workload.
+    neg = int4_matmul(-a, p, s, group, backend='triton', autotuner=tuner)
+    torch.cuda.synchronize()
+    assert tuner.reports()[0] is report
+    torch.testing.assert_close(neg.cpu(), -ref, rtol=2e-4, atol=2e-4)

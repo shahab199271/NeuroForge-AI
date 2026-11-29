@@ -110,3 +110,16 @@ The [GPU validation protocol](GPU_VALIDATION.md) documents the proposed
 Compute Sanitizer and CUDA tests. Nsight profiling and quantitative GPU
 benchmarks are separate tasks, not claimed results or installed project
 dependencies. No CUDA C++ implementation is claimed.
+
+## Phase 3.7 policy validation
+
+[CI 238](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46178115395)
+reported 344 passed, 103 skipped, 4 warnings; 75 dedicated contract/stress/
+report/policy tests passed. The new policy module had 100% combined line
+and branch coverage; CPU-facing coverage was 88.63% across the expanded
+module scope, and whole-kernel coverage was 59.87%. Strict Mypy passed
+on both the coverage utility and tuning policy. The 1,800 Hypothesis
+examples and two deterministic 144-row reports remained successful.
+See the [artifact](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46178115395/artifacts/15276885842).
+The confirmation and cache-hardening follow-up needs its own CI evidence;
+GPU acceptance is not established by these CPU results.
