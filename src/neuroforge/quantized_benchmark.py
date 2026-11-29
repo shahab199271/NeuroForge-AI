@@ -248,6 +248,8 @@ def benchmark(workloads, *, device='cpu', warmup=3, iterations=10, include_tuned
     if include_tuned and dev.type != 'cuda':
         raise ValueError('Autotuned benchmarking requires CUDA')
     gpu = None
+    if dev.type == 'cpu':
+        dev = torch.device('cpu')
     if dev.type == 'cuda':
         if not torch.cuda.is_available() or torch.version.cuda is None:
             raise RuntimeError('NVIDIA CUDA required; no CPU fallback')
@@ -277,7 +279,9 @@ def benchmark(workloads, *, device='cpu', warmup=3, iterations=10, include_tuned
             'platform': platform.platform(), 'cpu_threads': torch.get_num_threads(),
             'warmup': warmup, 'iterations': iterations,
             'scope': 'synthetic checked GEMM wrappers; not end-to-end LLM inference',
-            'fp32_matmul_precision': 'highest', 'tf32': False, 'results': rows}
+            'fp32_matmul_precision': 'highest', 'tf32': False,
+            'measurement_order': 'dense, int8 cached/reconstruct, int4 cached/reconstruct/checked/fused/tuned',
+            'results': rows}
 
 
 def main():
