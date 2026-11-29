@@ -116,5 +116,8 @@ https://triton-lang.org/main/python-api/generated/triton.autotune.html
 for merged PR 15 reported 344 passed, 103 skipped, 4 warnings; the CPU
 policy module had 100% combined line and branch coverage. CPU-facing
 coverage was 88.63% and whole-kernel coverage 59.87%. The confirmation
-and cache-hardening revision requires its own CI result. GPU runtime
-validation is still pending.
+and cache-hardening revision passed [CI 249](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46179349771)
+with 357 passed, 109 skipped, 4 warnings and 100% tuning-policy coverage.
+The dedicated contract/stress/report/policy suite passed 88 tests.
+PR 16 is merged; evidence reviewed 2026-11-29. GPU runtime validation
+is still pending. No timing samples from real GPU execution are recorded.
