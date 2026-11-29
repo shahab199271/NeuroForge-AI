@@ -80,3 +80,11 @@ and CUDA cases when available. CI 115 passed the initial implementation
 sweep are checked by the updated CI workflow; [CI 126](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46134653472)
 passed with 258 tests, 94 skips and 4 warnings. Both dedicated runs passed
 46 tests (2 skips each), and the two 144-row reports were byte-identical. GPU runtime validation remains pending. See [engineering validation](KERNEL_ENGINEERING_VALIDATION.md) for subsequent property tests, coverage and scientific reports.
+
+The subsequent relative-L2 hardening uses binary mantissas and exponents
+(`math.frexp` / `math.ldexp`) to avoid intermediate FP64 overflow and
+underflow. PR 14 passed [CI 220](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46142801433)
+with 310 passing tests. The latest full regression, [CI 249](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46179349771),
+passed 357 tests, 109 skipped, 4 warnings, including both repeated
+48-test error-analysis runs (2 skips each) and byte-identical diagnostic
+reports. Evidence reviewed 2026-11-29; GPU validation remains pending.
