@@ -1,0 +1,85 @@
+# Phase 3.8 — Quantized GEMM performance benchmark
+
+Maintainer: Shahab Baloochi.
+
+## Scope
+
+This initial benchmark framework measures synthetic matrix products, not
+model serving, speech processing or end-to-end LLM inference. All methods
+use matched seeded inputs, the same rounding policy, FP32 output and a
+CPU FP64 oracle of their actual rounded operands. The dense PyTorch path
+is a reference, not an optimized native FP16/BF16 library baseline.
+Quantized INT8 is reconstructed before PyTorch GEMM; no fused INT8 kernel
+is claimed. INT4 and INT8 errors relative to uncompressed FP32 weights
+are reported separately from execution error.
+
+| Method | Resident weights | Timed path |
+| --- | --- | --- |
+| Dense rounded cached | Floating point | FP32 GEMM after operand casts |
+| INT8/INT4 decoded cached | Floating point | FP32 GEMM after operand casts |
+| INT8/INT4 reconstruct each call | Codes + scales | Decode, round, FP32 GEMM |
+| INT4 checked torch | Packed + scales | Public input checks, decode, GEMM |
+| INT4 fixed Triton | Packed + scales | Checked fused CUDA wrapper |
+| INT4 autotuned Triton | Packed + scales | Checked wrapper, optional session |
+
+The last two methods require NVIDIA Ampere+ and Triton. The tuned path is
+opt-in; CPU execution cannot stand in for GPU measurements.
+
+## Run
+
+```bash
+python -m neuroforge.quantized_benchmark --device cpu --m 1 16 --n 64 --k 129 \
+  --groups 32 128 --precisions fp32 fp16 bf16 --warmup 3 --iterations 10 \
+  --output-json outputs/quantized-cpu.json
+# After successful GPU correctness and sanitizer checks:
+python -m neuroforge.quantized_benchmark --device cuda --m 1 16 64 --n 896 --k 896 \
+  --groups 32 128 --precisions fp32 fp16 bf16 --warmup 20 --iterations 100 \
+  --autotune --output-json outputs/quantized-gpu.json
+```
+
+Record commit, clean working tree, driver, package freeze, GPU clocks and
+load, and hardware conditions using the GPU validation protocol. This
+framework records device, CUDA runtime, Triton, torch, Python, platform,
+CPU thread count, shape, seed, precision and raw timings. Do not compare
+a CI CPU run to a GPU run as a speedup. Run in an isolated process since
+the benchmark temporarily changes global PyTorch FP32 precision settings
+and resets CUDA allocator peaks. No production service should share it.
+
+## Measurement protocol
+
+- Prepare weights before timing. Record CPU quantized-reference preparation
+  (quantization, decode, reference product) separately from device preparation.
+- First-call wall time includes checks, allocation and potential JIT/tuning,
+  but does not guarantee cold compiler caches or measure process startup.
+- Validate the first and final outputs against FP64 using rtol=atol=2e-4.
+  A mismatch stops the run, rather than producing a misleading result.
+- Warm up and retain individual synchronized wall-clock timings, median,
+  interpolated p95, min, max and mean. Logical GEMM GFLOP/s uses 2MNK
+  operations divided by wall time; it does not count decode operations.
+- CUDA events are sampled in a separate pass and can include host launch
+  gaps or synchronization; they are not isolated kernel instruction timings.
+- Measure one warmed call's allocator peak above the live baseline, with
+  the output still allocated. Report allocated/reserved baselines, peaks
+  and increments. These are PyTorch allocator statistics, not total VRAM.
+  CPU memory fields and CUDA events are null on CPU.
+- Report logical resident and encoded weight bytes separately, including
+  scales and odd-width padding. Logical encoded bytes are not measured
+  memory savings; cached decoded weights have floating-point residency.
+- Retain the selected configuration and tuning trial/confirmation samples.
+  The first tuned call can be costly because it builds a CPU FP64 oracle.
+- Fixed method order is recorded. Repeat fresh-process runs in alternate
+  workload orders and control hardware conditions before claiming speedups.
+
+CI runs a small measured CPU smoke sweep and archives its JSON; this
+validates report generation rather than ranking performance. GPU acceptance
+is opt-in. Larger workload suites, comparative reporting and visualization
+are planned follow-ups. No measured GPU speedup is claimed.
+
+## Application roadmap
+
+After the numerical and performance infrastructure is validated, the
+planned application is multimodal speech and text emotion recognition:
+an acoustic branch for prosody/emotion, a speech-to-text branch for
+language sentiment, and evaluation of their fusion. These are planned
+capabilities, not implemented features. Current sentiment analysis uses
+text; the custom kernels are not yet integrated into Qwen.
