@@ -89,7 +89,7 @@ strict Mypy scope. See [autotuning](GPU_KERNEL_PHASE3_AUTOTUNING.md).
 - 200 generated examples per property, with deterministic settings.
 - Invalid inputs, sign/scale invariants, row permutation and batch splitting,
   bounded stress workloads up to K=8193, and FP64 metric overflow rejection.
-- Strict Mypy checking scoped to the coverage utility; not repository-wide typing.
+- Strict Mypy checking scoped to the coverage utility and tuning policy; not repository-wide typing.
 - SciPy IQR, NumPy median/worst errors and Matplotlib synthetic trade-off plots
   grouped by matched configuration. Three seeds provide descriptive summaries,
   not confidence intervals or statistical evidence of model-level improvement.
@@ -121,5 +121,11 @@ module scope, and whole-kernel coverage was 59.87%. Strict Mypy passed
 on both the coverage utility and tuning policy. The 1,800 Hypothesis
 examples and two deterministic 144-row reports remained successful.
 See the [artifact](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46178115395/artifacts/15276885842).
-The confirmation and cache-hardening follow-up needs its own CI evidence;
-GPU acceptance is not established by these CPU results.
+The confirmation and cache-hardening follow-up passed [CI 249](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46179349771)
+(2026-11-28): 357 passed, 109 skipped, 4 warnings; 88 dedicated tests
+passed, CPU-facing coverage 88.93%, whole-package coverage 60.32%, and
+100% tuning-policy coverage. Both scoped Mypy modules passed. All 1,800
+property examples and deterministic report checks passed. See the
+[validation artifacts](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46179349771/artifacts/15277355629).
+The results were reviewed on 2026-11-29. GPU acceptance is not established
+by these CPU results.
