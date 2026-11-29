@@ -113,7 +113,41 @@ verified 344 passed, 103 skipped, 4 warnings, 100% policy-module coverage,
 88.63% CPU-facing coverage and 59.87% whole-kernel coverage.
 PR 15 merged at `88486f124619f468c213be598d050bc5bbe7ba9b`.
 Follow-up hardening adds reverse-order confirmation, output poisoning,
-post-timing checks and targeted cache invalidation; its CI is separate.
+post-timing checks and targeted cache invalidation. [CI 249](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46179349771)
+verified 357 passed, 109 skipped, 4 warnings; CPU-facing coverage 88.93%,
+whole-kernel coverage 60.32%, and tuning-policy coverage 100%.
+PR 16 merged at `3ddd5d964e3496a18f8a7888be860e428e8b33d8`.
 GPU timing and candidate acceptance require real hardware. Phase 3.8 is
 planned for benchmarking. Model integration and full GPU validation
 remain distinct work items. See [validation protocol](GPU_VALIDATION.md).
+
+## Pre-phase 3.8 readiness review (2026-11-29)
+
+Reviewed main at `3ddd5d964e3496a18f8a7888be860e428e8b33d8` and confirmed the following pull requests
+are merged, with successful CI runs on their recorded heads. This is a
+source/evidence review, not a new hardware experiment.
+
+| Stage | Merged PRs | Recorded successful CI runs |
+| --- | --- | --- |
+| 3.6 | 9 | 126 |
+| 3.6+ | 10, 11, 12, 13, 14 | 161, 172, 189, 215, 220 |
+| 3.7 | 15 | 238 |
+| 3.7+ | 16 | 249 |
+
+Latest CPU evidence: 357 passing tests, 109 skips, 4 warnings, 1,800
+passing Hypothesis examples, 88 dedicated regression tests, 48 matched
+scientific configurations and two identical 144-row reports. Ruff, pip
+check and strict Mypy for the two scoped modules passed. The tuning policy
+has 100% combined line and branch coverage, not GPU kernel coverage.
+[CI evidence](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46179349771/artifacts/15277355629).
+
+Review confirms the FP64 exponent-based relative error correction, explicit
+Triton opt-in, unchanged fixed baseline, finite timing checks, second-round
+winner confirmation, NaN-poisoned output checks before timing and final
+output validation, bounded LRU cache and targeted invalidation are present.
+The ordinary CI workflow retains the 80% CPU-facing and 55% whole-package
+coverage gates. No additional algorithm change is needed for implementing
+the benchmark framework. Actual GPU JIT, correctness, memory safety and
+performance still require execution on supported hardware. Benchmark
+publication remains blocked on GPU correctness and sanitizer evidence;
+phase 3.8 implementation may proceed independently.
