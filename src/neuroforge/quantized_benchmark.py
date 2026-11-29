@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict, dataclass
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -154,6 +155,10 @@ def _product(a, w):
         return a.float() @ w.float().T
 
 
+def _reconstructed_product(a, p, s, group, limit, dtype, decode):
+    return _product(a, decode(p, s, group).clamp(-limit, limit).to(dtype))
+
+
 def _case(workload, device, warmup, iterations, include_tuned):
     m, n, k, group = workload.m, workload.n, workload.k, workload.group
     dtype = DTYPES[workload.precision]
@@ -180,7 +185,7 @@ def _case(workload, device, warmup, iterations, include_tuned):
     _sync(device)
     prep = (time.perf_counter_ns() - start) / 1e6
     record('dense_rounded_cached', 32 if dtype == torch.float32 else 16,
-           lambda: _product(a, wd), _reference(a, dense),
+           partial(_product, a, wd), _reference(a, dense),
            storage_bytes(wd), storage_bytes(wd), prep)
     del wd
 
@@ -200,7 +205,7 @@ def _case(workload, device, warmup, iterations, include_tuned):
         cached = rounded.to(device)
         _sync(device)
         prep = (time.perf_counter_ns() - start) / 1e6
-        record(f'int{bits}_decoded_cached', bits, lambda: _product(a, cached),
+        record(f'int{bits}_decoded_cached', bits, partial(_product, a, cached),
                ref, storage_bytes(cached), encoded, prep)
         del cached
 
@@ -209,24 +214,21 @@ def _case(workload, device, warmup, iterations, include_tuned):
         _sync(device)
         prep = (time.perf_counter_ns() - start) / 1e6
 
-        def reconstruct():
-            return _product(a, decode(p, s, group).clamp(-limit, limit).to(dtype))
-
-        record(f'int{bits}_reconstruct_each_call', bits, reconstruct,
+        record(f'int{bits}_reconstruct_each_call', bits,
+               partial(_reconstructed_product, a, p, s, group, limit, dtype, decode),
                ref, encoded, encoded, prep)
         if bits == 4:
             record('int4_checked_torch', 4,
-                   lambda: int4_matmul(a, p, s, group, backend='torch'),
+                   partial(int4_matmul, a, p, s, group, backend='torch'),
                    ref, encoded, encoded, prep)
             if device.type == 'cuda':
                 record('int4_fixed_triton', 4,
-                       lambda: int4_matmul(a, p, s, group, backend='triton'),
+                       partial(int4_matmul, a, p, s, group, backend='triton'),
                        ref, encoded, encoded, prep)
                 if include_tuned:
                     tuner = Int4Autotuner()
                     record('int4_autotuned_triton', 4,
-                           lambda: int4_matmul(a, p, s, group, backend='triton',
-                                               autotuner=tuner),
+                           partial(int4_matmul, a, p, s, group, backend='triton', autotuner=tuner),
                            ref, encoded, encoded, prep, tuner)
         for row in results:
             if row['method'].startswith(f'int{bits}_'):
