@@ -151,3 +151,13 @@ the benchmark framework. Actual GPU JIT, correctness, memory safety and
 performance still require execution on supported hardware. Benchmark
 publication remains blocked on GPU correctness and sanitizer evidence;
 phase 3.8 implementation may proceed independently.
+
+## Phase 3.8 — initial benchmark framework
+
+The initial matched quantized GEMM benchmark records wall-clock samples,
+CUDA-stream event samples on explicit GPU runs, allocator peaks, logical
+weight storage, first-call and preparation costs, FP64 execution error,
+and error relative to original weights. See [benchmark protocol](GPU_KERNEL_PHASE3_BENCHMARKING.md).
+CPU CI validation and actual GPU results remain pending for this revision.
+The planned application is multimodal speech and text emotion recognition;
+no speech processing or fusion capability is claimed yet.
