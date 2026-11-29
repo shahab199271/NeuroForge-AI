@@ -128,3 +128,17 @@ def test_gpu_autotuning_acceptance(gpu, dtype, m, n, k, group):
     torch.cuda.synchronize()
     assert tuner.reports()[0] is report
     torch.testing.assert_close(neg.cpu(), -ref, rtol=2e-4, atol=2e-4)
+
+
+def test_gpu_quantized_benchmark_acceptance(gpu):
+    from neuroforge.quantized_benchmark import Workload, benchmark
+
+    report = benchmark([Workload(3, 9, 65, 7, 'fp16')], device=str(gpu),
+                       warmup=1, iterations=2, include_tuned=True)
+    rows = {r['method']: r for r in report['results'][0]['methods']}
+    assert 'int4_fixed_triton' in rows and 'int4_autotuned_triton' in rows
+    assert rows['int4_autotuned_triton']['tuning']
+    for row in rows.values():
+        assert len(row['cuda_events']['samples_ms']) == 2
+        assert row['cuda_allocator']['incremental_peak_allocated_bytes'] >= 0
+        assert row['execution_error']['max_abs'] < 2e-4
