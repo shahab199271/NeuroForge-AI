@@ -115,3 +115,140 @@ def test_development_does_not_read_heldout_audio(prepared):
     assert result['selected_validation'] == result['trials'][0]['validation']
     with pytest.raises(FileNotFoundError):
         train_baseline(report, root, regularization=(1.,), evaluate_test=True)
+
+
+@pytest.mark.parametrize('seed', [-1, 2**32, True, 1.5])
+def test_invalid_training_seed(prepared, seed):
+    report, root = prepared
+    with pytest.raises(ValueError, match='unsigned 32-bit'):
+        train_baseline(report, root, seed=seed)
+
+
+@pytest.mark.parametrize('flag', [None, 0, 1, 'yes'])
+def test_invalid_heldout_flag(prepared, flag):
+    report, root = prepared
+    with pytest.raises(ValueError, match='boolean'):
+        train_baseline(report, root, evaluate_test=flag)
+
+
+def test_nonfinite_descriptor_is_rejected(monkeypatch):
+    from neuroforge import acoustic_baseline as baseline
+
+    actual = baseline.extract_features(np.zeros(640), 16000)
+    actual['frames'][0]['log_mel_power'][0] = float('nan')
+    monkeypatch.setattr(baseline, 'extract_features', lambda *args: actual)
+    with pytest.raises(ValueError, match='Nonfinite acoustic descriptor'):
+        acoustic_vector(np.zeros(640))
+
+
+def test_classifier_label_order_mismatch(prepared, monkeypatch):
+    from neuroforge import acoustic_baseline as baseline
+
+    real_factory = baseline.make_pipeline
+
+    class ReversedClasses:
+        def fit(self, x, y):
+            fitted = real_factory(baseline.StandardScaler(),
+                                  baseline.LogisticRegression()).fit(x, y)
+            self.classes_ = fitted.classes_[::-1]
+            return self
+
+        def predict_proba(self, x):
+            pytest.fail('A classifier with the wrong column order must not predict')
+
+    monkeypatch.setattr(baseline, 'make_pipeline', lambda *args: ReversedClasses())
+    report, root = prepared
+    with pytest.raises(RuntimeError, match='classifier label order'):
+        train_baseline(report, root, regularization=(1.,))
+
+
+@pytest.mark.parametrize('labels,truth', [
+    (['sad', 'happy'], ['happy', 'sad']),
+    (['happy', 'happy'], ['happy', 'happy']),
+    (['happy'], ['happy']),
+    (['happy', 'sad'], []),
+    (['happy', 'sad'], [['happy'], ['sad']]),
+    (['happy', 'sad'], ['happy', 'angry']),
+])
+def test_metric_label_and_shape_contracts(labels, truth):
+    with pytest.raises(ValueError, match='class-complete'):
+        evaluate(labels, truth, np.full((len(truth), len(labels)), 0.5))
+
+
+def test_validation_ranking_and_tie_break(prepared, monkeypatch):
+    from neuroforge import acoustic_baseline as baseline
+
+    report, root = prepared
+    # Controlled scores isolate the selection rule from classifier accuracy.
+    scores = iter([(0.6, 0.7), (0.6, 0.8), (0.6, 0.8), (0.59, 0.99)])
+    def controlled_metrics(labels, truth, probabilities):
+        assert len(truth) == 2  # validation only
+        f1, uar = next(scores)
+        return {'macro_f1': f1, 'uar': uar}
+
+    monkeypatch.setattr(baseline, 'evaluate', controlled_metrics)
+    model, metrics = train_baseline(report, root, regularization=(10., 1., 0.1, 0.01))
+    assert metrics['selected_C'] == 0.1
+    assert model.named_steps['logisticregression'].C == 0.1
+    assert [trial['C'] for trial in metrics['trials']] == [0.01, 0.1, 1., 10.]
+    assert metrics['test'] is None
+
+
+def test_prepared_audio_tampering_is_rejected(prepared):
+    report, root = prepared
+    row = next(r for r in report['records'] if r['split'] == 'train')
+    path = root / row['audio_path']
+    data = bytearray(path.read_bytes())
+    data[-1] ^= 1
+    path.write_bytes(data)
+    with pytest.raises(ValueError, match='Source waveform changed'):
+        train_baseline(report, root, regularization=(1.,))
+
+
+@pytest.mark.parametrize('evaluate_test', [False, True])
+def test_cli_module_entrypoint(prepared, monkeypatch, capsys, evaluate_test):
+    import runpy
+    import sys
+
+    report, root = prepared
+    manifest = root / 'prepared.json'
+    manifest.write_text(json.dumps(report), encoding='utf-8')
+    output = root / 'nested' / 'evaluation.json'
+    argv = ['acoustic_baseline', str(manifest), '--root', str(root),
+            '--output-json', str(output), '--seed', '17']
+    if evaluate_test:
+        argv.append('--evaluate-test')
+    monkeypatch.setattr(sys, 'argv', argv)
+    # Execute the real module guard while preserving the original import.
+    monkeypatch.delitem(sys.modules, 'neuroforge.acoustic_baseline', raising=False)
+    runpy.run_module('neuroforge.acoustic_baseline', run_name='__main__')
+    result = json.loads(output.read_text(encoding='utf-8'))
+    assert result['seed'] == 17
+    assert result['feature_dimension'] == 261
+    assert len(result['trials']) == 4
+    assert len(result['manifest_sha256']) == 64
+    assert (result['test'] is not None) == evaluate_test
+    assert 'Wrote evaluation report' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('fault', ['wrong_extension', 'exists', 'dangling_symlink'])
+def test_cli_rejects_unsafe_output(prepared, monkeypatch, fault):
+    from neuroforge.acoustic_baseline import main
+
+    _, root = prepared
+    output = root / ('report.txt' if fault == 'wrong_extension' else 'report.json')
+    if fault == 'exists':
+        output.write_text('preserve', encoding='utf-8')
+    elif fault == 'dangling_symlink':
+        output.symlink_to(root / 'missing-target')
+    monkeypatch.setattr('sys.argv', ['acoustic_baseline', str(root / 'unused.json'),
+                                    '--root', str(root), '--output-json', str(output)])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    if fault == 'exists':
+        assert output.read_text(encoding='utf-8') == 'preserve'
+    elif fault == 'dangling_symlink':
+        assert output.is_symlink() and not output.exists()
+    else:
+        assert not output.exists()
