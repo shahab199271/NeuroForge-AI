@@ -205,12 +205,14 @@ def main():
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--output-json', type=Path, required=True)
     args = parser.parse_args()
-    if args.output_json.resolve() == args.manifest.resolve():
-        parser.error('Output must not overwrite input manifest')
+    if args.output_json.suffix.lower() != '.json':
+        parser.error('Output must have a .json extension')
+    if args.output_json.exists() or args.output_json.is_symlink():
+        parser.error('Output already exists; choose a new file to preserve source data')
     report = prepare_manifest(read_manifest(args.manifest), args.root, args.seed)
     args.output_json.parent.mkdir(parents=True, exist_ok=True)
-    args.output_json.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n',
-                                encoding='utf-8')
+    with args.output_json.open('x', encoding='utf-8') as output:
+        output.write(json.dumps(report, indent=2, allow_nan=False) + '\n')
     print(f"Audited {len(report['records'])} labeled utterances")
 
 
