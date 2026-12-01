@@ -132,12 +132,16 @@ def test_gpu_autotuning_acceptance(gpu, dtype, m, n, k, group):
 
 def test_gpu_quantized_benchmark_acceptance(gpu):
     from neuroforge.quantized_benchmark import Workload, benchmark
+    from neuroforge.quantized_benchmark_report import build_summary
 
     report = benchmark([Workload(3, 9, 65, 7, 'fp16')], device=str(gpu),
                        warmup=1, iterations=2, include_tuned=True)
     rows = {r['method']: r for r in report['results'][0]['methods']}
     assert 'int4_fixed_triton' in rows and 'int4_autotuned_triton' in rows
     assert rows['int4_autotuned_triton']['tuning']
+    summary = build_summary(report)
+    assert len(summary['rows']) == len(rows)
+    assert summary['source_device'].startswith('cuda:')
     for row in rows.values():
         assert len(row['cuda_events']['samples_ms']) == 2
         assert row['cuda_allocator']['incremental_peak_allocated_bytes'] >= 0
