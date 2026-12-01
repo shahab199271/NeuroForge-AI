@@ -158,6 +158,11 @@ The initial matched quantized GEMM benchmark records wall-clock samples,
 CUDA-stream event samples on explicit GPU runs, allocator peaks, logical
 weight storage, first-call and preparation costs, FP64 execution error,
 and error relative to original weights. See [benchmark protocol](GPU_KERNEL_PHASE3_BENCHMARKING.md).
-CPU CI validation and actual GPU results remain pending for this revision.
+CPU CI passed: [CI 276](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46313884358)
+reported 380 passed; [CI 277](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46313902702)
+reported 394 passed, 110 skipped and 4 warnings, with six measured CPU
+workloads and generated reports. PRs 18 and 19 merged on 2026-12-01; main
+at `7eda4cc8cd8f161a155ded16fa14ac97bac36912` matched the tested tree.
+The report-integrity follow-up needs its own CI. Actual GPU results remain pending.
 The planned application is multimodal speech and text emotion recognition;
 no speech processing or fusion capability is claimed yet.
