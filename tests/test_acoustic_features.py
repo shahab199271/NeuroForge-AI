@@ -179,3 +179,13 @@ def test_cli_serializes_features(tmp_path, monkeypatch):
     result = main()
     assert result is None
     assert json.loads(target.read_text()) == extract_features(np.zeros(640), 16000)
+
+
+@pytest.mark.parametrize('rate', [8000, 16000, 22050, 44100, 48000])
+@pytest.mark.parametrize('frequency', [60.0, 60.01, 399.8, 400.0])
+def test_pitch_range_boundaries(rate, frequency):
+    x = 0.5 * np.sin(2 * np.pi * frequency * np.arange(rate // 5) / rate)
+    result = extract_features(x, rate)
+    assert result['summary']['voiced_frame_fraction'] == 1
+    assert result['summary']['median_pitch_hz'] == pytest.approx(frequency, rel=0.003)
+    assert all(60 <= frame['pitch_hz'] <= 400 for frame in result['frames'])

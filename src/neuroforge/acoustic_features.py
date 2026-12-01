@@ -76,7 +76,10 @@ def _mel_filters(rate: int, nfft: int) -> np.ndarray:
 
 def _pitch(frame: np.ndarray, rate: int) -> float | None:
     """Normalized autocorrelation, 60–400 Hz, or null if unvoiced/too short."""
-    lo, hi = int(np.ceil(rate / 400)), int(np.floor(rate / 60))
+    # A true period at either frequency boundary can round outside the
+    # strict integer interval. Include both neighboring integer lags;
+    # interpolation below restores the bounded fractional estimate.
+    lo, hi = rate // 400, (rate + 59) // 60
     if frame.size < 2 * hi:
         return None
     x = frame - frame.mean()

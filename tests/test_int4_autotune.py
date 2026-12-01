@@ -270,3 +270,26 @@ def test_concurrent_same_key_is_tuned_only_once():
     assert calls == list(CANDIDATES)
     assert all(r is results[0] for r in results)
     assert len(tuner.reports()) == 1
+
+
+@pytest.mark.parametrize('samples', [[1.0], (True,), ('1.0',), (10**1000,), (None,)])
+def test_malformed_timing_evidence_not_cached(samples):
+    tuner = Int4Autotuner()
+    with pytest.raises(ValueError, match='timing'):
+        tuner.resolve(_key(), lambda c: Trial(c, 'accepted', samples))
+    assert tuner.reports() == ()
+
+
+@pytest.mark.parametrize('reason', [None, 42, '   '])
+def test_invalid_rejection_reason_not_cached(reason):
+    tuner = Int4Autotuner()
+    with pytest.raises(ValueError, match='reason'):
+        tuner.resolve(_key(), lambda c: Trial(c, 'resource_limit', reason=reason))
+    assert tuner.reports() == ()
+
+
+def test_wrong_measurement_type_not_cached():
+    tuner = Int4Autotuner()
+    with pytest.raises(ValueError, match='Trial'):
+        tuner.resolve(_key(), lambda c: None)
+    assert tuner.reports() == ()

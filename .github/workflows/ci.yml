@@ -56,6 +56,12 @@ jobs:
         run: python -m neuroforge.quantized_benchmark_report outputs/validation/quantized-benchmark-cpu.json --output-dir outputs/validation/benchmark-report
       - name: Acoustic front-end regression and branch coverage
         run: pytest -q tests/test_acoustic_features.py --cov=neuroforge.acoustic_features --cov-branch --cov-report=term-missing --cov-report=json:outputs/validation/acoustic-coverage.json
+      - name: Measured acoustic CPU benchmark
+        env:
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+        run: python -m neuroforge.acoustic_benchmark --rates 8000 16000 48000 --seconds 0.25 1 --warmup 1 --iterations 3 --output-json outputs/validation/acoustic-benchmark.json
       - name: Upload validation reports
         if: always()
         uses: actions/upload-artifact@v4

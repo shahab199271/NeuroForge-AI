@@ -73,7 +73,19 @@ speech classifier, transcription, fusion or GPU acceleration is claimed.
 passed 447 tests (110 skipped, 4 warnings), including 40 acoustic tests;
 combined acoustic line/branch coverage was 90%. PR 21 merged at
 `b197d9eb8a341a69d1e3bdec0f75e82eae50827c`; its tree matched the tested head.
-The fractional-lag and batched spectral follow-up requires separate CI.
+The fractional-lag and batched spectral follow-up passed [CI 304](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965): 453 tests passed, 110 skipped, 4 warnings; 46 acoustic tests and 97% combined line/branch coverage. PR 22 merged at `98ae0f6a91d6bdb6786245681f659f6248a4b63b`; its tree matched the tested head.
 New tests compare spectral results with scalar calculations and check a
 noninteger pitch period, the maximum duration and CLI JSON. No measured
 speedup or real-speech accuracy claim is made.
+
+## Cross-stage audit follow-up
+
+At 44.1 kHz, a 400 Hz sinusoid has a 110.25-sample period. Restricting the integer peak search to ceil(rate/400) can omit the true peak and select a roughly 200 Hz subharmonic. Likewise, floor(rate/60) can omit the nearest integer lag at the lower boundary. The revised search includes neighboring integer lags and retains fractional interpolation and bounded output. Regression tests cover both boundaries at five sample rates. This fixes a boundary-selection defect, not all octave or voicing errors in natural speech.
+
+The acoustic benchmark uses generated harmonics plus deterministic bounded noise, not recorded speech. It measures first-call and warmed wall time, median and p95, real-time factor, frame throughput and pitch error against a known synthetic fundamental. Repeated outputs must agree. Timing excludes signal generation, comparison and JSON serialization; CPU timing is environment-dependent, with no speedup threshold. The report does not measure emotion recognition accuracy, whole-process peak memory or GPU acceleration.
+
+```bash
+python -m neuroforge.acoustic_benchmark --rates 8000 16000 48000 --seconds 0.25 1 --warmup 1 --iterations 3 --output-json outputs/acoustic-benchmark.json
+```
+
+This audit revision also tightens the INT4 autotuning measurement contract so mutable sample lists, nonnumeric or nonfinite timings, booleans, malformed results and invalid rejection reasons cannot enter the cache. GPU validation and real labeled speech evaluation remain pending. The revision requires its own CI before merge.
