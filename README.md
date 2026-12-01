@@ -8,7 +8,7 @@ Maintained by **Shahab Baloochi**
 
 [![Python quality checks](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)](LICENSE)
-[![Development status](https://img.shields.io/badge/Phase-4.1%20development-2563EB?style=flat-square)](docs/GPU_KERNEL_STATUS.md)
+[![Development status](https://img.shields.io/badge/Phase-4.2%20development-2563EB?style=flat-square)](docs/GPU_KERNEL_STATUS.md)
 
 **Core computing & model engineering**
 
@@ -16,7 +16,7 @@ Maintained by **Shahab Baloochi**
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)
 ![Triton](https://img.shields.io/badge/Triton-475569?style=flat-square)
 ![CUDA target](https://img.shields.io/badge/CUDA-target-4D7C0F?style=flat-square&logo=nvidia&logoColor=white)
-![Hugging Face](https://img.shields.io/badge/Hugging%20Face-B45309?style=flat-square&logo=huggingface&logoColor=white)
+![Hugging Face](https://img.shields.io/badge/Hugging%20Face-B49409?style=flat-square&logo=huggingface&logoColor=white)
 ![PEFT](https://img.shields.io/badge/PEFT-475569?style=flat-square)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
@@ -37,16 +37,16 @@ Maintained by **Shahab Baloochi**
 
 ### Engineering dashboard · Verified CPU snapshot
 
-<sub>Evidence reviewed 2026-12-01 · CI #304 executed 2026-12-01 · Phase 4.1+</sub>
+<sub>Evidence reviewed 2026-12-01 · CI #316 executed 2026-12-01 · Phase 4.1+</sub>
 
 | Passing tests | Generated examples | CPU-facing coverage | Numerical configurations |
 | :---: | :---: | :---: | :---: |
-| **453** | **1,800** | **88.93%** | **48** |
+| **494** | **1,800** | **89.11%** | **48** |
 | 0 failed · 110 skipped | 9 Hypothesis properties | Lines + branches | SciPy / Matplotlib |
 
-**Autotuning policy coverage:** 100% · **Whole kernel coverage:** 60.32% · **Reproducibility:** two identical 144-row reports · **GPU runtime validation:** pending
+**Autotuning policy coverage:** 100% · **Whole kernel coverage:** 60.74% · **Reproducibility:** two identical 144-row reports · **GPU runtime validation:** pending
 
-[Verified CI #304](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965) · [Scientific reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965/artifacts/15526991203) · [Validation protocol](docs/KERNEL_ENGINEERING_VALIDATION.md)
+[Verified CI #316](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46723518467) · [Scientific reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46723518467/artifacts/15529476517) · [Validation protocol](docs/KERNEL_ENGINEERING_VALIDATION.md)
 
 <sub>Metrics are a recorded CPU CI snapshot, not live coverage or GPU benchmark results. Technology badges describe the implementation and engineering stack; CUDA/Triton runtime and sanitizer results are not yet verified.</sub>
 
@@ -68,22 +68,23 @@ An open-source engineering project for **LLM compression, GPU kernel development
 
 ### Verified CPU validation
 
-[CI #304](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965) ·
-[merged PR #22](https://github.com/shahab199271/NeuroForge-AI/pull/22) ·
-[validation reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965/artifacts/15526991203)
+[CI #316](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46723518467) ·
+[merged PR #23](https://github.com/shahab199271/NeuroForge-AI/pull/23) ·
+[validation reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46723518467/artifacts/15529476517)
 
 | Evidence | Result |
 | --- | ---: |
-| Full pytest suite | 453 passed, 110 skipped, 0 failed |
+| Full pytest suite | 494 passed, 110 skipped, 0 failed |
 | Hypothesis generated examples | 1,800 passed in the dedicated run |
-| Repeated contract, stress and tuning policy tests | 88 passed |
+| Repeated contract, stress and tuning policy tests | 97 passed |
 | Autotuning policy coverage (lines + branches) | 100% |
-| CPU-facing kernel coverage (lines + branches) | 88.93% |
-| Whole kernel coverage (including GPU-only code) | 60.32% |
+| CPU-facing kernel coverage (lines + branches) | 89.11% |
+| Whole kernel coverage (including GPU-only code) | 60.74% |
 | Reproducibility | Two identical 144-row reports |
 | SciPy/Matplotlib reporting | 48 matched configurations |
 | Measured CPU benchmark smoke sweep | 6 workloads, 36 method rows, 12 plots |
-| Acoustic front end (phase 4.1+) | 46 tests passed; 97% line/branch coverage |
+| Acoustic benchmark smoke sweep | 6 synthetic workloads measured on CPU |
+| Acoustic front end (phase 4.1+) | 66 tests passed; 97% line/branch coverage |
 | Ruff, scoped strict Mypy (recorded CI scope), pip check | Passed |
 
 The CI run used CPU execution; skipped tests include GPU paths. Coverage
@@ -192,8 +193,12 @@ its CI passed (#287). GPU acceptance and controlled GPU benchmarking remain pend
 The planned application after infrastructure validation is **multimodal
 speech and text emotion recognition** (acoustic analysis + transcription
 and text sentiment + fusion). Phase 4.1 introduces a local PCM WAV acoustic feature front end (fractional pitch and batched spectral implementation
-validated in CI #304). Speech emotion classification, transcription and fusion are not yet
+validated in CI #316). Speech emotion classification, transcription and fusion are not yet
 implemented. See [speech emotion roadmap](docs/SPEECH_EMOTION_PHASE4.md).
+Phase 4.2 adds [local speech dataset preparation](docs/SPEECH_DATASET_PHASE42.md):
+16 kHz anti-aliased resampling, deterministic speaker-disjoint splits,
+exact duplicate-waveform rejection and audited manifest metadata. The
+implementation requires CI validation; no real corpus is bundled or evaluated.
 
 ## Setup
 
