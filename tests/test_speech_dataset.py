@@ -10,7 +10,7 @@ import pytest
 
 from neuroforge.speech_dataset import (
     SpeechRecord, assign_splits, prepare_manifest, read_manifest, resolve_audio,
-    standardize, waveform_digest,
+    standardize, waveform_digest, load_prepared_audio,
 )
 
 
@@ -157,3 +157,31 @@ def test_read_manifest_and_cli(tmp_path, monkeypatch):
     manifest.write_text('{"unknown": 1}', encoding='utf-8')
     with pytest.raises(ValueError, match='line 1'):
         read_manifest(manifest)
+
+
+def test_reload_integrity(tmp_path):
+    records = _records()
+    for i, record in enumerate(records):
+        _write_audio(tmp_path / record.audio_path, 44100, 200 + 11 * i)
+    report = prepare_manifest(records, tmp_path)
+    row = report['records'][0]
+    y = load_prepared_audio(row, tmp_path)
+    assert len(y) == row['sample_count']
+    assert waveform_digest(y, 16000) == row['standardized_waveform_sha256']
+    with pytest.raises(ValueError, match='Standardized waveform changed'):
+        load_prepared_audio({**row, 'sample_count': row['sample_count'] + 1}, tmp_path)
+    _write_audio(tmp_path / row['audio_path'], 44100, 900)
+    with pytest.raises(ValueError, match='Source waveform changed'):
+        load_prepared_audio(row, tmp_path)
+
+
+def test_cli_preserves_existing_output(tmp_path, monkeypatch):
+    from neuroforge.speech_dataset import main
+
+    target = tmp_path / 'already.json'
+    target.write_text('preserve me', encoding='utf-8')
+    monkeypatch.setattr('sys.argv', ['speech_dataset', str(tmp_path / 'missing.jsonl'),
+                                    '--root', str(tmp_path), '--output-json', str(target)])
+    with pytest.raises(SystemExit):
+        main()
+    assert target.read_text(encoding='utf-8') == 'preserve me'
