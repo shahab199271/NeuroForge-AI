@@ -163,6 +163,10 @@ reported 380 passed; [CI 277](https://github.com/shahab199271/NeuroForge-AI/acti
 reported 394 passed, 110 skipped and 4 warnings, with six measured CPU
 workloads and generated reports. PRs 18 and 19 merged on 2026-12-01; main
 at `7eda4cc8cd8f161a155ded16fa14ac97bac36912` matched the tested tree.
-The report-integrity follow-up needs its own CI. Actual GPU results remain pending.
+The report-integrity follow-up passed [CI 287](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46695503809):
+407 passed, 110 skipped, 4 warnings, with six measured CPU workloads and reports.
+PR 20 merged at `527a8cb51eea3431f2895501a02f14250c15c1cc` on 2026-12-01.
+Actual GPU results remain pending.
 The planned application is multimodal speech and text emotion recognition;
-no speech processing or fusion capability is claimed yet.
+phase 4.1 implements an acoustic feature front end; classification, transcription
+and fusion remain planned. See [speech roadmap](SPEECH_EMOTION_PHASE4.md).
