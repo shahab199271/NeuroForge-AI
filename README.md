@@ -37,16 +37,16 @@ Maintained by **Shahab Baloochi**
 
 ### Engineering dashboard · Verified CPU snapshot
 
-<sub>Evidence reviewed 2026-12-01 · CI #297 executed 2026-12-01 · Phase 4.1</sub>
+<sub>Evidence reviewed 2026-12-01 · CI #304 executed 2026-12-01 · Phase 4.1+</sub>
 
 | Passing tests | Generated examples | CPU-facing coverage | Numerical configurations |
 | :---: | :---: | :---: | :---: |
-| **447** | **1,800** | **88.93%** | **48** |
+| **453** | **1,800** | **88.93%** | **48** |
 | 0 failed · 110 skipped | 9 Hypothesis properties | Lines + branches | SciPy / Matplotlib |
 
 **Autotuning policy coverage:** 100% · **Whole kernel coverage:** 60.32% · **Reproducibility:** two identical 144-row reports · **GPU runtime validation:** pending
 
-[Verified CI #297](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46707645121) · [Scientific reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46707645121/artifacts/15520471277) · [Validation protocol](docs/KERNEL_ENGINEERING_VALIDATION.md)
+[Verified CI #304](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965) · [Scientific reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965/artifacts/15526991203) · [Validation protocol](docs/KERNEL_ENGINEERING_VALIDATION.md)
 
 <sub>Metrics are a recorded CPU CI snapshot, not live coverage or GPU benchmark results. Technology badges describe the implementation and engineering stack; CUDA/Triton runtime and sanitizer results are not yet verified.</sub>
 
@@ -68,13 +68,13 @@ An open-source engineering project for **LLM compression, GPU kernel development
 
 ### Verified CPU validation
 
-[CI #297](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46707645121) ·
-[merged PR #21](https://github.com/shahab199271/NeuroForge-AI/pull/21) ·
-[validation reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46707645121/artifacts/15520471277)
+[CI #304](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965) ·
+[merged PR #22](https://github.com/shahab199271/NeuroForge-AI/pull/22) ·
+[validation reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46718880965/artifacts/15526991203)
 
 | Evidence | Result |
 | --- | ---: |
-| Full pytest suite | 447 passed, 110 skipped, 0 failed |
+| Full pytest suite | 453 passed, 110 skipped, 0 failed |
 | Hypothesis generated examples | 1,800 passed in the dedicated run |
 | Repeated contract, stress and tuning policy tests | 88 passed |
 | Autotuning policy coverage (lines + branches) | 100% |
@@ -83,7 +83,7 @@ An open-source engineering project for **LLM compression, GPU kernel development
 | Reproducibility | Two identical 144-row reports |
 | SciPy/Matplotlib reporting | 48 matched configurations |
 | Measured CPU benchmark smoke sweep | 6 workloads, 36 method rows, 12 plots |
-| Acoustic front end (baseline) | 40 tests passed; 90% line/branch coverage |
+| Acoustic front end (phase 4.1+) | 46 tests passed; 97% line/branch coverage |
 | Ruff, scoped strict Mypy (recorded CI scope), pip check | Passed |
 
 The CI run used CPU execution; skipped tests include GPU paths. Coverage
@@ -191,8 +191,8 @@ The report-integrity follow-up adds exact byte accounting and allocator checks;
 its CI passed (#287). GPU acceptance and controlled GPU benchmarking remain pending.
 The planned application after infrastructure validation is **multimodal
 speech and text emotion recognition** (acoustic analysis + transcription
-and text sentiment + fusion). Phase 4.1 introduces a local PCM WAV acoustic feature front end (baseline
-validated in CI #297). Speech emotion classification, transcription and fusion are not yet
+and text sentiment + fusion). Phase 4.1 introduces a local PCM WAV acoustic feature front end (fractional pitch and batched spectral implementation
+validated in CI #304). Speech emotion classification, transcription and fusion are not yet
 implemented. See [speech emotion roadmap](docs/SPEECH_EMOTION_PHASE4.md).
 
 ## Setup
