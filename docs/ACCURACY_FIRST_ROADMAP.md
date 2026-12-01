@@ -38,6 +38,17 @@ function returns the fitted classifier; this initial CLI writes metrics,
 not a serialized deployable checkpoint. CI trains on synthetic PCM fixtures
 only to test the pipeline. Their scores are not speech emotion accuracy.
 
+The initial CI 341 run recorded 541 passing tests, including 20 acoustic
+baseline tests and 81% combined coverage for the baseline module. The
+coverage-hardening follow-up exercises invalid seeds and evaluation flags,
+nonfinite descriptors, probability-column ordering, independent binary
+and multiclass metric oracles, majority-class failure, validation ranking
+and ties, source tampering, duplicate candidates, and the actual CLI
+entry point and output protections. CI now enforces at least 98% combined
+line and branch coverage of the acoustic baseline; the revised coverage
+and test counts are not verified until its own CI completes. This gate
+measures code execution, not prediction quality.
+
 ## 4.4 — High-accuracy speech model research
 
 1. Obtain real datasets under appropriate licenses. Initial candidates:
