@@ -72,7 +72,7 @@ def evaluate(labels, truth, probabilities):
     labels = list(labels)
     truth = np.asarray(truth)
     p = np.asarray(probabilities, dtype=np.float64)
-    if (len(labels) < 2 or len(set(labels)) != len(labels)
+    if (len(labels) < 2 or labels != sorted(set(labels))
             or truth.ndim != 1 or not truth.size or set(truth) != set(labels)
             or p.shape != (truth.size, len(labels)) or not np.isfinite(p).all()
             or np.any(p < 0) or np.any(p > 1)
@@ -151,7 +151,8 @@ def main():
     parser.add_argument('--output-json', type=Path, required=True)
     parser.add_argument('--seed', type=int, default=42)
     args = parser.parse_args()
-    if args.output_json.suffix.lower() != '.json' or args.output_json.exists():
+    if (args.output_json.suffix.lower() != '.json' or args.output_json.exists()
+            or args.output_json.is_symlink()):
         parser.error('Choose a new .json output file')
     report = json.loads(args.prepared_manifest.read_text(encoding='utf-8'))
     _, result = train_baseline(report, args.root, seed=args.seed)
