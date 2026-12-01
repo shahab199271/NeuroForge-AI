@@ -252,3 +252,37 @@ def test_cli_rejects_unsafe_output(prepared, monkeypatch, fault):
         assert output.is_symlink() and not output.exists()
     else:
         assert not output.exists()
+
+
+def test_multiclass_metrics_against_independent_manual_oracle():
+    labels = ['angry', 'happy', 'sad']
+    truth = ['angry', 'angry', 'angry', 'happy', 'happy', 'sad']
+    probabilities = np.array([
+        [0.8, 0.1, 0.1], [0.7, 0.2, 0.1], [0.2, 0.7, 0.1],
+        [0.1, 0.8, 0.1], [0.1, 0.2, 0.7], [0.1, 0.2, 0.7],
+    ])
+    result = evaluate(labels, truth, probabilities)
+    expected_cm = np.array([[2, 1, 0], [0, 1, 1], [0, 0, 1]])
+    np.testing.assert_array_equal(result['confusion_matrix'], expected_cm)
+    assert result['accuracy'] == pytest.approx(4 / 6)
+    assert result['uar'] == pytest.approx((2/3 + 1/2 + 1) / 3)
+    assert result['macro_f1'] == pytest.approx((4/5 + 2/4 + 2/3) / 3)
+    correct_label_columns = [0, 0, 0, 1, 1, 2]
+    expected_nll = -np.log(probabilities[np.arange(6), correct_label_columns]).mean()
+    assert result['log_loss'] == pytest.approx(expected_nll)
+    assert result['support'] == {'angry': 3, 'happy': 2, 'sad': 1}
+
+
+def test_majority_prediction_does_not_hide_minority_failure():
+    result = evaluate(['happy', 'sad'], ['happy'] * 9 + ['sad'],
+                      np.tile([0.9, 0.1], (10, 1)))
+    assert result['accuracy'] == pytest.approx(0.9)
+    assert result['uar'] == 0.5
+    assert result['macro_f1'] == pytest.approx(9/19)
+    assert result['per_class_recall']['sad'] == 0.0
+
+
+def test_repeated_candidates_are_deduplicated(prepared):
+    report, root = prepared
+    _, result = train_baseline(report, root, regularization=(1., 0.1, 1., 0.1))
+    assert [trial['C'] for trial in result['trials']] == [0.1, 1.]
