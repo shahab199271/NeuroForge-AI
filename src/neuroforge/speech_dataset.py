@@ -198,6 +198,22 @@ def prepare_manifest(records, root, seed=42):
     }
 
 
+def load_prepared_audio(row, root):
+    """Reload a prepared utterance, rejecting changed source or target data."""
+    record = SpeechRecord(**{key: row[key] for key in
+                            ('utterance_id', 'speaker_id', 'audio_path', 'emotion', 'split')})
+    x, rate = read_pcm16(resolve_audio(root, record.audio_path))
+    if (rate != row['source_rate_hz'] or x.size != row['source_samples']
+            or waveform_digest(x, rate) != row['source_waveform_sha256']):
+        raise ValueError(f'Source waveform changed: {record.utterance_id}')
+    y, gain = standardize(x, rate)
+    if (row['sample_rate_hz'] != TARGET_RATE or y.size != row['sample_count']
+            or gain != row['resample_peak_gain']
+            or waveform_digest(y, TARGET_RATE) != row['standardized_waveform_sha256']):
+        raise ValueError(f'Standardized waveform changed: {record.utterance_id}')
+    return y
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest', type=Path)
