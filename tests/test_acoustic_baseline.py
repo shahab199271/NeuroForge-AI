@@ -62,8 +62,8 @@ def test_missing_class_metric_rejected():
 
 def test_train_baseline_reproducibility_and_train_only_scaler(prepared):
     report, root = prepared
-    model, metrics = train_baseline(report, root, regularization=(0.1, 1.))
-    _, again = train_baseline(report, root, regularization=(1., 0.1))
+    model, metrics = train_baseline(report, root, regularization=(0.1, 1.), evaluate_test=True)
+    _, again = train_baseline(report, root, regularization=(1., 0.1), evaluate_test=True)
     assert metrics == again
     assert len(metrics['trials']) == 2
     assert metrics['selected_C'] in (0.1, 1.)
@@ -103,3 +103,15 @@ def test_bad_regularization(prepared, values):
     report, root = prepared
     with pytest.raises(ValueError):
         train_baseline(report, root, regularization=values)
+
+
+def test_development_does_not_read_heldout_audio(prepared):
+    report, root = prepared
+    for row in report['records']:
+        if row['split'] == 'test':
+            (root / row['audio_path']).unlink()
+    _, result = train_baseline(report, root, regularization=(1.,))
+    assert result['test'] is None
+    assert result['selected_validation'] == result['trials'][0]['validation']
+    with pytest.raises(FileNotFoundError):
+        train_baseline(report, root, regularization=(1.,), evaluate_test=True)
