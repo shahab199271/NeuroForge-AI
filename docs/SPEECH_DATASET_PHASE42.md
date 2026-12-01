@@ -64,9 +64,9 @@ pytest -q tests/test_speech_dataset.py
 ```
 
 The output must be a new .json file; existing files are not overwritten.
-For future feature extraction, read PCM with `read_pcm16`, call
-`standardize`, verify the recorded hashes, and pass the standardized
-waveform to `extract_features(y, 16000)`. Fit feature normalization on
+For future feature extraction, call `load_prepared_audio(row, root)` to
+re-read the source, verify both recorded hashes and resampling metadata,
+and pass the standardized waveform to `extract_features(y, 16000)`. Fit feature normalization on
 the training partition only. No feature cache or model training is
 included in this revision.
 
