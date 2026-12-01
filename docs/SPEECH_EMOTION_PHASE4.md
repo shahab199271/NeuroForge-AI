@@ -24,10 +24,13 @@ emotion predictions, diagnoses, speaker identity or ground truth.
   40 natural-log mel-band powers and a heuristic pitch estimate.
 - Pitch uses normalized autocorrelation of a mean-centered waveform, with
   a 60–400 Hz search range, minimum energy and correlation gates and a
-  preference for the shortest strong periodic peak. It is not a robust
+  preference for the shortest strong periodic peak, with a parabolic
+  fractional-lag refinement. It is not a robust
   speech voicing detector: harmonics, noise, creaky voice and mixed sources
   may cause errors. Missing pitch is JSON null, not zero.
-- Hann-windowed FFT powers are normalized by window energy, mel triangles
+- Spectral FFT and mel projections run in bounded blocks of up to 64 frames.
+  This reduces repeated dispatches without changing the feature definition.
+  Hann-windowed FFT powers are normalized by window energy, mel triangles
   by their discrete weight sum. Log floor is 1e-12. These features are not
   calibrated sound pressure levels. Native-rate mel grids have different
   upper frequencies; do not directly pool them across rates for training.
@@ -63,3 +66,14 @@ and a fusion model with missing-modality evaluation. Benchmark any integrated
 compression/kernel changes against the unmodified model. Existing GPU
 kernel work is not yet integrated into the acoustic or Qwen model. No real
 speech classifier, transcription, fusion or GPU acceleration is claimed.
+
+## Recorded CPU evidence
+
+[CI 297](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46707645121)
+passed 447 tests (110 skipped, 4 warnings), including 40 acoustic tests;
+combined acoustic line/branch coverage was 90%. PR 21 merged at
+`b197d9eb8a341a69d1e3bdec0f75e82eae50827c`; its tree matched the tested head.
+The fractional-lag and batched spectral follow-up requires separate CI.
+New tests compare spectral results with scalar calculations and check a
+noninteger pitch period, the maximum duration and CLI JSON. No measured
+speedup or real-speech accuracy claim is made.

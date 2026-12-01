@@ -125,3 +125,57 @@ def test_seeded_noise_not_classified_as_voiced():
     report = extract_features(x, 16000)
     assert report['summary']['median_pitch_hz'] is None
     assert report == extract_features(x, 16000)
+
+
+def test_fractional_pitch_improves_integer_lag():
+    rate, frequency = 8000, 317.3
+    x = 0.5 * np.sin(2 * np.pi * frequency * np.arange(rate // 5) / rate)
+    actual = extract_features(x, rate)['summary']['median_pitch_hz']
+    integer_estimate = rate / round(rate / frequency)
+    assert actual == pytest.approx(frequency, rel=0.002)
+    assert abs(actual - frequency) < abs(integer_estimate - frequency)
+
+
+@pytest.mark.parametrize('rate', [8000, 16000, 48000])
+def test_batched_spectral_features_match_scalar_reference(rate):
+    # Cross the 64-frame block boundary and include a partial final frame.
+    from neuroforge.acoustic_features import _mel_filters
+
+    length = round(rate * 0.04)
+    hop = round(rate * 0.02)
+    x = np.random.default_rng(99).uniform(-0.5, 0.5, length + 65 * hop + 1)
+    result = extract_features(x, rate)
+    assert len(result['frames']) == 67
+    nfft = result['fft_size']
+    window = np.hanning(length)
+    frequencies = np.fft.rfftfreq(nfft, 1 / rate)
+    filters = _mel_filters(rate, nfft)
+    for i, frame in enumerate(result['frames']):
+        valid = x[i * hop:i * hop + length]
+        padded = np.pad(valid, (0, length - valid.size))
+        spectrum = np.abs(np.fft.rfft(padded * window, nfft)) ** 2 / np.sum(window ** 2)
+        centroid = np.dot(spectrum, frequencies) / spectrum.sum()
+        np.testing.assert_allclose(frame['spectral_centroid_hz'], centroid, rtol=1e-12)
+        np.testing.assert_allclose(frame['log_mel_power'],
+                                   np.log(np.maximum(filters @ spectrum, 1e-12)),
+                                   rtol=1e-12, atol=1e-12)
+        assert frame['valid_samples'] == valid.size
+
+
+def test_maximum_duration_is_bounded():
+    report = extract_features(np.zeros(30 * 8000), 8000)
+    assert report['duration_seconds'] == 30
+    assert len(report['frames']) == 1499
+    assert report['summary']['voiced_frame_fraction'] == 0
+
+
+def test_cli_serializes_features(tmp_path, monkeypatch):
+    from neuroforge.acoustic_features import main
+
+    source = tmp_path / 'signal.wav'
+    target = tmp_path / 'reports' / 'features.json'
+    _write_wav(source, bytes(640 * 2))
+    monkeypatch.setattr('sys.argv', ['acoustic_features', str(source), '--output-json', str(target)])
+    result = main()
+    assert result is None
+    assert json.loads(target.read_text()) == extract_features(np.zeros(640), 16000)

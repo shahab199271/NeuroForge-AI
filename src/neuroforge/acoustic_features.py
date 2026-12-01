@@ -99,8 +99,13 @@ def _pitch(frame: np.ndarray, rate: int) -> float | None:
     if best < 0.6:
         return None
     # Prefer the shortest strong period to avoid selecting an octave below.
-    index = int(peaks[scores[peaks] >= 0.9 * best][0])
-    return float(rate / lags[index])
+    index = int(peaks[scores[peaks] >= max(0.6, 0.9 * best)][0])
+    # Refine the integer lag using the three-point parabolic peak.
+    left, middle, right = scores[index - 1:index + 2]
+    curvature = left - 2 * middle + right
+    offset = 0.0 if curvature >= 0 else float(0.5 * (left - right) / curvature)
+    lag = float(lags[index]) + max(-0.5, min(0.5, offset))
+    return float(np.clip(rate / lag, 60.0, 400.0))
 
 
 def extract_features(samples: np.ndarray, rate: int) -> dict:
@@ -122,26 +127,33 @@ def extract_features(samples: np.ndarray, rate: int) -> dict:
     window_energy = np.sum(window * window)
     count = 1 + max(0, (x.size - length + hop - 1) // hop)
     rows = []
-    for i in range(count):
-        start = i * hop
-        valid = x[start:start + length]
-        padded = np.zeros(length, dtype=np.float64)
-        padded[:valid.size] = valid
-        spectrum = np.abs(np.fft.rfft(padded * window, nfft)) ** 2 / window_energy
-        total = float(spectrum.sum())
-        centroid = float(np.dot(frequencies, spectrum) / total) if total > 0 else 0.0
-        rms = float(np.sqrt(np.mean(valid * valid)))
-        zcr = (float(np.mean(np.signbit(valid[1:]) != np.signbit(valid[:-1])))
-               if valid.size > 1 else 0.0)
-        rows.append({
-            'start_seconds': start / rate,
-            'valid_samples': int(valid.size),
-            'rms': rms,
-            'zero_crossing_rate': zcr,
-            'spectral_centroid_hz': centroid,
-            'pitch_hz': _pitch(valid, rate),
-            'log_mel_power': np.log(np.maximum(filters @ spectrum, 1e-12)).tolist(),
-        })
+    # Bounded batches amortize FFT and mel projection calls without
+    # constructing an unbounded frame-by-frequency tensor.
+    for first in range(0, count, 64):
+        starts = np.arange(first, min(first + 64, count)) * hop
+        valid_frames = [x[start:start + length] for start in starts]
+        padded = np.zeros((len(starts), length), dtype=np.float64)
+        for i, valid in enumerate(valid_frames):
+            padded[i, :valid.size] = valid
+        spectra = np.abs(np.fft.rfft(padded * window, nfft, axis=1)) ** 2 / window_energy
+        total = spectra.sum(axis=1)
+        weighted = np.einsum('bf,f->b', spectra, frequencies, optimize=False)
+        centroids = np.divide(weighted, total, out=np.zeros_like(total), where=total > 0)
+        log_mel = np.log(np.maximum(
+            np.einsum('bf,mf->bm', spectra, filters, optimize=False), 1e-12))
+        for i, (start, valid) in enumerate(zip(starts, valid_frames)):
+            rms = float(np.sqrt(np.mean(valid * valid)))
+            zcr = (float(np.mean(np.signbit(valid[1:]) != np.signbit(valid[:-1])))
+                   if valid.size > 1 else 0.0)
+            rows.append({
+                'start_seconds': float(start / rate),
+                'valid_samples': int(valid.size),
+                'rms': rms,
+                'zero_crossing_rate': zcr,
+                'spectral_centroid_hz': float(centroids[i]),
+                'pitch_hz': _pitch(valid, rate),
+                'log_mel_power': log_mel[i].tolist(),
+            })
     pitches = [r['pitch_hz'] for r in rows if r['pitch_hz'] is not None]
     return {
         'schema_version': 1,
