@@ -45,11 +45,16 @@ nonfinite descriptors, probability-column ordering, independent binary
 and multiclass metric oracles, majority-class failure, validation ranking
 and ties, source tampering, duplicate candidates, and the actual CLI
 entry point and output protections. CI now enforces at least 98% combined
-line and branch coverage of the acoustic baseline; the revised coverage
-and test counts are not verified until its own CI completes. This gate
+line and branch coverage of the acoustic baseline; [CI 347](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46743005416)
+passed 567 tests (110 skipped, 4 warnings), including 46 acoustic baseline
+tests with 100% line/branch coverage. PR 25 merged at `5ce828f6051b6fccaa451e5f0567e1a64ed9ca8f`, matching the tested tree. This gate
 measures code execution, not prediction quality.
 
 ## 4.4 — High-accuracy speech model research
+
+[Phase 4.4a](FROZEN_SPEECH_PHASE44.md) implements the frozen-encoder
+comparison on local snapshots and validation-only linear probes; CI is
+pending. Fine-tuning, learned pooling and real-corpus evaluation follow.
 
 1. Obtain real datasets under appropriate licenses. Initial candidates:
    RAVDESS and CREMA-D (acted speech), IEMOCAP and MSP-Podcast (dialogue
