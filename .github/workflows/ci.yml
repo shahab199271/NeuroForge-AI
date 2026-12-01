@@ -54,6 +54,8 @@ jobs:
         run: python -m neuroforge.quantized_benchmark --device cpu --m 1 4 --n 9 --k 33 --groups 7 --precisions fp32 fp16 bf16 --warmup 1 --iterations 3 --output-json outputs/validation/quantized-benchmark-cpu.json
       - name: Summarize measured CPU benchmark
         run: python -m neuroforge.quantized_benchmark_report outputs/validation/quantized-benchmark-cpu.json --output-dir outputs/validation/benchmark-report
+      - name: Acoustic front-end regression and branch coverage
+        run: pytest -q tests/test_acoustic_features.py --cov=neuroforge.acoustic_features --cov-branch --cov-report=term-missing --cov-report=json:outputs/validation/acoustic-coverage.json
       - name: Upload validation reports
         if: always()
         uses: actions/upload-artifact@v4
