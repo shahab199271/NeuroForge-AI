@@ -46,15 +46,39 @@ def _timings(stats, iterations):
     return checked
 
 
+def _expected_storage(workload, method):
+    n, k = workload.n, workload.k
+    dense = n * k * (4 if workload.precision == 'fp32' else 2)
+    if method == BASELINE:
+        return dense, dense
+    scale_bytes = n * ((k + workload.group - 1) // workload.group) * 4
+    encoded = n * (k if method.startswith('int8_') else (k + 1) // 2) + scale_bytes
+    resident = dense if method.endswith('_decoded_cached') else encoded
+    return encoded, resident
+
+
+def _allocator_peak(mem):
+    allocated = _bytes(mem['allocated_before_bytes'])
+    reserved = _bytes(mem['reserved_before_bytes'])
+    peak_alloc = _bytes(mem['peak_allocated_bytes'])
+    peak_res = _bytes(mem['peak_reserved_bytes'])
+    delta_alloc = _bytes(mem['incremental_peak_allocated_bytes'])
+    delta_res = _bytes(mem['incremental_peak_reserved_bytes'])
+    if (allocated > reserved or peak_alloc > peak_res
+            or peak_alloc - allocated != delta_alloc or peak_res - reserved != delta_res):
+        raise ValueError('Inconsistent allocator peak')
+    return delta_alloc
+
+
 def build_summary(report):
     """Compare only within one workload and one measured device report."""
-    if report['schema_version'] != 1:
+    if type(report['schema_version']) is not int or report['schema_version'] != 1:
         raise ValueError('Unsupported benchmark schema')
     device = report['device']
-    if not isinstance(device, str) or (device != 'cpu' and not device.startswith('cuda:')):
+    if not isinstance(device, str) or (device != 'cpu' and not (device.startswith('cuda:') and device[5:].isascii() and device[5:].isdigit())):
         raise ValueError('Unsupported measurement device')
     gpu = device != 'cpu'
-    if (report['gpu'] is not None) != gpu:
+    if (report['gpu'] is not None) != gpu or (gpu and not isinstance(report['gpu'], dict)):
         raise ValueError('Inconsistent device metadata')
     iterations = report['iterations']
     if type(iterations) is not int or iterations < 1:
@@ -81,7 +105,8 @@ def build_summary(report):
             encoded = _bytes(row['encoded_weight_bytes'])
             resident = _bytes(row['resident_weight_bytes'])
             fp32_bytes = _bytes(row['fp32_weight_bytes'])
-            if fp32_bytes != 4 * workload.n * workload.k or encoded == 0 or resident == 0:
+            if (fp32_bytes != 4 * workload.n * workload.k
+                    or (encoded, resident) != _expected_storage(workload, name)):
                 raise ValueError('Invalid weight storage accounting')
             error = row['total_error']['relative_l2']
             if error is not None and (type(error) not in (float, int)
@@ -92,11 +117,11 @@ def build_summary(report):
             if gpu:
                 event_ms = _timings(row['cuda_events'], iterations)['median_ms']
                 mem = row['cuda_allocator']
-                peak = _bytes(mem['incremental_peak_allocated_bytes'])
-                if _bytes(mem['peak_allocated_bytes']) - _bytes(mem['allocated_before_bytes']) != peak:
-                    raise ValueError('Inconsistent allocator peak')
+                peak = _allocator_peak(mem)
             elif row['cuda_events'] is not None or row['cuda_allocator'] is not None:
                 raise ValueError('CPU report must not include CUDA measurements')
+            if (name == 'int4_autotuned_triton') != bool(row['tuning']):
+                raise ValueError('Inconsistent tuning evidence')
             rows.append({
                 'workload': case['workload'], 'method': name, 'median_wall_ms': median,
                 'p95_wall_ms': wall['p95_ms'], 'median_cuda_event_ms': event_ms,
@@ -117,6 +142,9 @@ def build_summary(report):
         'schema_version': 1, 'source_device': device, 'gpu': report['gpu'],
         'scope': 'Within-workload comparisons of measured synthetic GEMM wrappers',
         'iterations': iterations, 'workload_count': len(seen), 'rows': rows,
+        'source_metadata': {key: report[key] for key in (
+            'torch', 'python', 'platform', 'cpu_threads', 'warmup',
+            'fp32_matmul_precision', 'tf32', 'measurement_order')},
     }
     # Reject nonfinite derived ratios rather than publish an invalid report.
     json.dumps(result, allow_nan=False)
