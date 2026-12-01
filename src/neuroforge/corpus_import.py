@@ -114,6 +114,9 @@ def import_corpus(root, corpus, *, source_version, license_acknowledged, seed=42
     archive_sha = verify_ravdess_archive(archive) if archive is not None else None
     records = scan_corpus(root, corpus, expected_count=expected_count)
     report = prepare_manifest(records, root, seed)
+    expected_labels = set(RAVDESS) if corpus == 'ravdess' else set(CREMA.values())
+    if set(report['labels']) != expected_labels:
+        raise ValueError('Corpus is missing expected emotion classes')
     if any(v['missing_labels'] for v in report['counts'].values()):
         raise ValueError('Class coverage incomplete; define a speaker-disjoint explicit split')
     report['corpus'] = {
