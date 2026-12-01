@@ -99,8 +99,11 @@ def _partition(rows, root):
     return features, truth
 
 
-def train_baseline(report, root, *, regularization=(0.01, 0.1, 1., 10.), seed=42):
+def train_baseline(report, root, *, regularization=(0.01, 0.1, 1., 10.), seed=42,
+                   evaluate_test=False):
     labels = validate_prepared(report)
+    if type(evaluate_test) is not bool:
+        raise ValueError('evaluate_test must be a boolean')
     regularization = tuple(regularization)
     if (not regularization or any(type(c) not in (int, float) or not np.isfinite(c)
                                   or c <= 0 for c in regularization)):
@@ -125,9 +128,12 @@ def train_baseline(report, root, *, regularization=(0.01, 0.1, 1., 10.), seed=42
         if score > best_score:
             best, best_score = model, score
             selected_c = c
-    # Test data are not even loaded until model selection is complete.
-    test_x, test_y = _partition([r for r in rows if r['split'] == 'test'], root)
-    test = evaluate(labels, test_y, best.predict_proba(test_x))
+    # Development runs leave the held-out waveforms untouched. Only request
+    # test evaluation after the candidate and hyperparameters are frozen.
+    test = None
+    if evaluate_test:
+        test_x, test_y = _partition([r for r in rows if r['split'] == 'test'], root)
+        test = evaluate(labels, test_y, best.predict_proba(test_x))
     import sklearn
     manifest_hash = hashlib.sha256(json.dumps(report, sort_keys=True,
                                               allow_nan=False).encode()).hexdigest()
@@ -139,6 +145,7 @@ def train_baseline(report, root, *, regularization=(0.01, 0.1, 1., 10.), seed=42
         'numpy': np.__version__, 'sklearn': sklearn.__version__,
         'python': platform.python_version(),
         'trials': trials, 'selected_C': selected_c,
+        'selected_validation': next(t['validation'] for t in trials if t['C'] == selected_c),
         'test': test,
     }
     return best, result
@@ -150,12 +157,14 @@ def main():
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--output-json', type=Path, required=True)
     parser.add_argument('--seed', type=int, default=42)
+    parser.add_argument('--evaluate-test', action='store_true',
+                        help='Only after model selection and protocol are frozen')
     args = parser.parse_args()
     if (args.output_json.suffix.lower() != '.json' or args.output_json.exists()
             or args.output_json.is_symlink()):
         parser.error('Choose a new .json output file')
     report = json.loads(args.prepared_manifest.read_text(encoding='utf-8'))
-    _, result = train_baseline(report, args.root, seed=args.seed)
+    _, result = train_baseline(report, args.root, seed=args.seed, evaluate_test=args.evaluate_test)
     args.output_json.parent.mkdir(parents=True, exist_ok=True)
     with args.output_json.open('x', encoding='utf-8') as output:
         json.dump(result, output, indent=2, allow_nan=False)
