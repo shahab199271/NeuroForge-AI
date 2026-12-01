@@ -64,6 +64,12 @@ jobs:
         run: python -m neuroforge.acoustic_benchmark --rates 8000 16000 48000 --seconds 0.25 1 --warmup 1 --iterations 3 --output-json outputs/validation/acoustic-benchmark.json
       - name: Speech dataset preparation regression and branch coverage
         run: pytest -q tests/test_speech_dataset.py --cov=neuroforge.speech_dataset --cov-branch --cov-report=term-missing --cov-report=json:outputs/validation/speech-dataset-coverage.json
+      - name: Acoustic baseline regression and branch coverage
+        env:
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+        run: pytest -q tests/test_acoustic_baseline.py --cov=neuroforge.acoustic_baseline --cov-branch --cov-fail-under=98 --cov-report=term-missing --cov-report=json:outputs/validation/acoustic-baseline-coverage.json
       - name: Upload validation reports
         if: always()
         uses: actions/upload-artifact@v4
