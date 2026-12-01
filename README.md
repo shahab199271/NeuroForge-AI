@@ -143,6 +143,7 @@ Triton paths target NVIDIA Ampere or newer.
 | 3.6 | FP64 error decomposition and synthetic diagnostic sweep | CPU CI passed; GPU pending |
 | 3.7 | Opt-in INT4 tile/warp/stage tuning, correctness gate and bounded LRU cache | CPU policy CI passed; GPU pending |
 | 3.7+ | Reverse-order confirmation, output checks, cache invalidation and concurrent-access tests | CPU policy CI passed; GPU pending |
+| 3.8 | Initial matched quantized GEMM benchmark, latency/error/storage/allocator reporting | Framework implemented; validation pending |
 
 The fused kernel decodes and scales weight tiles inside GEMM rather than
 materializing a full decoded weight matrix. It uses floating-point dot
@@ -170,8 +171,8 @@ python -m neuroforge.kernel_benchmark --dtype float16
 python -m neuroforge.advanced_benchmark --dtype float16
 ```
 
-The existing benchmark commands cover phases 1–2. A dedicated quantized
-benchmark suite is planned for phase 3.8. For installation of the proposed
+The existing benchmark commands cover phases 1–2. The initial phase 3.8 [quantized benchmark framework](docs/GPU_KERNEL_PHASE3_BENCHMARKING.md)
+compares matched dense, INT8 and INT4 paths. GPU results remain pending. For installation of the proposed
 GPU validation stack, follow the validation protocol rather than installing
 an arbitrary standalone Triton version.
 
@@ -182,7 +183,11 @@ are checked again against the baseline before selection. Default fixed launch
 is unchanged. See [autotuning](docs/GPU_KERNEL_PHASE3_AUTOTUNING.md).
 Phase 3.7+ CPU validation is complete for the tested scope. See the
 [readiness review](docs/GPU_KERNEL_STATUS.md#pre-phase-38-readiness-review-2026-11-29).
-Next: GPU acceptance and advanced benchmarking (3.8).
+Next: validate the phase 3.8 benchmark framework and run GPU acceptance.
+The planned application after infrastructure validation is **multimodal
+speech and text emotion recognition** (acoustic analysis + transcription
+and text sentiment + fusion). Audio analysis and fusion are not yet
+implemented.
 
 ## Setup
 
