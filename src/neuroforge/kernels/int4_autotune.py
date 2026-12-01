@@ -8,7 +8,7 @@ real GPU measurements; CPU unit tests use explicitly synthetic trials.
 """
 from __future__ import annotations
 
-import math
+import sys
 from collections import OrderedDict
 from dataclasses import dataclass
 from threading import RLock
@@ -86,14 +86,20 @@ class TuningResult:
 
 def _checked_trial(config: KernelConfig, measure: Callable[[KernelConfig], Trial]) -> Trial:
     trial = measure(config)
+    if not isinstance(trial, Trial):
+        raise ValueError('Measurement must return a Trial')
     if trial.config != config:
         raise ValueError('Trial configuration does not match request')
+    if type(trial.samples_ms) is not tuple:
+        raise ValueError('Trial timing samples must be an immutable tuple')
+    if not isinstance(trial.reason, str):
+        raise ValueError('Trial reason must be text')
     if trial.status == 'accepted':
-        if (not trial.samples_ms
-                or any(not math.isfinite(x) or x <= 0 for x in trial.samples_ms)):
+        if (not trial.samples_ms or any(type(x) not in (int, float)
+                or not 0 < x <= sys.float_info.max for x in trial.samples_ms)):
             raise ValueError('Accepted trials require finite positive timing samples')
     elif trial.status in ('numerical_mismatch', 'resource_limit'):
-        if trial.samples_ms or not trial.reason:
+        if trial.samples_ms or not trial.reason.strip():
             raise ValueError('Rejected trials require a reason and no timings')
     else:
         raise ValueError('Unknown trial status')
