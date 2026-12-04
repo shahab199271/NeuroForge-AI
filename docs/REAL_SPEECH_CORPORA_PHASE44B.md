@@ -99,3 +99,7 @@ This revision adds the import and experimental protocol, not execution
 on the actual datasets. Automated tests use invented filenames and
 synthetic PCM, including a complete RAVDESS filename inventory. No
 speech emotion accuracy, encoder speedup or GPU result is claimed.
+
+## Coverage hardening
+
+CI 366 passed 630 tests, with 34 corpus tests (73%), 29 frozen speech tests (encoder 86%, comparison 94%). The follow-up exercises actual synthetic PCM corpus inventories, CLI protection, missing actors and labels, local weight corruption, malformed encoder outputs, duplicate snapshots, and selection/precision restoration failure paths. Each of the three modules must independently meet an unrounded 96% combined statement and branch coverage gate. New results require separate CI confirmation. These are engineering checks, not real speech recognition metrics.
