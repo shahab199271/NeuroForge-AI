@@ -63,7 +63,7 @@ jobs:
           OPENBLAS_NUM_THREADS: '1'
         run: python -m neuroforge.acoustic_benchmark --rates 8000 16000 48000 --seconds 0.25 1 --warmup 1 --iterations 3 --output-json outputs/validation/acoustic-benchmark.json
       - name: Official corpus importer regression and branch coverage
-        run: pytest -q tests/test_corpus_import.py --cov=neuroforge.corpus_import --cov-branch --cov-report=term-missing --cov-report=json:outputs/validation/corpus-import-coverage.json
+        run: pytest -q tests/test_corpus_import.py --cov=neuroforge.corpus_import --cov-branch --cov-fail-under=96 --cov-report=term-missing --cov-report=json:outputs/validation/corpus-import-coverage.json
       - name: Speech dataset preparation regression and branch coverage
         run: pytest -q tests/test_speech_dataset.py --cov=neuroforge.speech_dataset --cov-branch --cov-report=term-missing --cov-report=json:outputs/validation/speech-dataset-coverage.json
       - name: Acoustic baseline regression and branch coverage
@@ -80,6 +80,29 @@ jobs:
           MKL_NUM_THREADS: '1'
           OPENBLAS_NUM_THREADS: '1'
         run: pytest -q tests/test_frozen_speech.py --cov=neuroforge.frozen_speech --cov=neuroforge.speech_encoder_comparison --cov-branch --cov-report=term-missing --cov-report=json:outputs/validation/frozen-speech-coverage.json
+      - name: Enforce 96 percent coverage for each new speech module
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          modules = {
+              'corpus_import.py': 'corpus-import-coverage.json',
+              'frozen_speech.py': 'frozen-speech-coverage.json',
+              'speech_encoder_comparison.py': 'frozen-speech-coverage.json',
+          }
+          for module, filename in modules.items():
+              report = json.loads((Path('outputs/validation') / filename).read_text())
+              matches = [v['summary'] for k, v in report['files'].items()
+                         if Path(k).name == module]
+              if len(matches) != 1:
+                  raise SystemExit(f'Missing or ambiguous coverage for {module}')
+              summary = matches[0]
+              total = summary['num_statements'] + summary['num_branches']
+              covered = summary['covered_lines'] + summary['covered_branches']
+              if not total or 100 * covered < 96 * total:
+                  raise SystemExit(f'{module}: {covered}/{total} below 96%')
+              print(f'{module}: {100 * covered / total:.4f}% (required 96%)')
+          PY
       - name: Upload validation reports
         if: always()
         uses: actions/upload-artifact@v4
