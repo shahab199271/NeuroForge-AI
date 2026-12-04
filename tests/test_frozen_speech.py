@@ -217,3 +217,207 @@ def test_cli_preserves_existing_file(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         main()
     assert output.read_text() == 'preserve'
+
+@pytest.fixture
+def local_encoder(tmp_path):
+    return FrozenSpeechEncoder(_tiny_export(tmp_path / 'local', 'wav2vec2'))
+
+
+@pytest.mark.parametrize('fault', ['unsupported', 'adapter', 'zero_layers'])
+def test_reject_unsupported_encoder_configuration(tmp_path, fault):
+    root = _tiny_export(tmp_path / 'model', 'wav2vec2')
+    path = root / 'config.json'
+    config = json.loads(path.read_text())
+    if fault == 'unsupported':
+        config['model_type'] = 'bert'
+        expected = 'Unsupported speech encoder'
+    elif fault == 'adapter':
+        config['add_adapter'] = True
+        expected = 'Adapter-equipped'
+    else:
+        config['num_hidden_layers'] = 0
+        expected = 'at least one transformer layer'
+    path.write_text(json.dumps(config), encoding='utf-8')
+    with pytest.raises(ValueError, match=expected):
+        FrozenSpeechEncoder(root)
+
+
+def test_missing_checkpoint_parameter_is_rejected(tmp_path):
+    from safetensors.torch import load_file, save_file
+
+    root = _tiny_export(tmp_path / 'model', 'hubert')
+    path = root / 'model.safetensors'
+    state = load_file(str(path))
+    name = next(k for k in state if 'encoder.layers.0.attention.q_proj.weight' in k)
+    del state[name]
+    save_file(state, str(path), metadata={'format': 'pt'})
+    with pytest.raises(ValueError, match='Incomplete encoder'):
+        FrozenSpeechEncoder(root)
+
+
+def test_snapshot_change_during_load(tmp_path, monkeypatch):
+    from neuroforge import frozen_speech
+
+    root = _tiny_export(tmp_path / 'model', 'wav2vec2')
+    real_digest = snapshot_digest(root)
+    digests = iter([real_digest, '0' * 64])
+    monkeypatch.setattr(frozen_speech, 'snapshot_digest', lambda _: next(digests))
+    with pytest.raises(ValueError, match='changed during loading'):
+        FrozenSpeechEncoder(root)
+
+
+@pytest.mark.parametrize('fault', ['length', 'nan', 'mask_shape', 'mask_zero'])
+def test_encoder_rejects_corrupted_extractor_output(local_encoder, monkeypatch, fault):
+    def bad_extract(samples, **kwargs):
+        values = torch.zeros(1, len(samples))
+        mask = torch.ones_like(values, dtype=torch.long)
+        if fault == 'length':
+            values = values[:, :-1]
+        elif fault == 'nan':
+            values[0, 0] = float('nan')
+        elif fault == 'mask_shape':
+            mask = mask[:, :-1]
+        else:
+            mask[0, -1] = 0
+        return {'input_values': values, 'attention_mask': mask}
+
+    monkeypatch.setattr(local_encoder, 'extractor', bad_extract)
+    expected = 'Feature extractor' if fault in ('length', 'nan') else 'Unexpected padding'
+    with pytest.raises(ValueError, match=expected):
+        local_encoder.encode(np.zeros(320))
+
+
+def test_encoder_no_mask_path(local_encoder, monkeypatch):
+    original = local_encoder.extractor
+
+    def no_mask(*args, **kwargs):
+        result = original(*args, **kwargs)
+        result.pop('attention_mask', None)
+        return result
+
+    samples = np.sin(np.arange(320) * 0.1)
+    expected = local_encoder.encode(samples)
+    monkeypatch.setattr(local_encoder, 'extractor', no_mask)
+    actual = local_encoder.encode(samples)
+    for name in expected:
+        np.testing.assert_array_equal(actual[name], expected[name])
+
+
+@pytest.mark.parametrize('fault', ['layer_count', 'hidden_width'])
+def test_encoder_rejects_wrong_hidden_state_contract(local_encoder, monkeypatch, fault):
+    from types import SimpleNamespace
+
+    original = local_encoder.model.forward
+
+    def bad_forward(**kwargs):
+        result = original(**kwargs)
+        states = result.hidden_states
+        if fault == 'layer_count':
+            states = states[:-1]
+        else:
+            states = (*states[:-1], states[-1][..., :-1])
+        return SimpleNamespace(hidden_states=states)
+
+    monkeypatch.setattr(local_encoder.model, 'forward', bad_forward)
+    expected = 'number of encoder hidden states' if fault == 'layer_count' else 'hidden width'
+    with pytest.raises(RuntimeError, match=expected):
+        local_encoder.encode(np.zeros(320))
+
+
+def test_pool_rejects_overflow_from_finite_input():
+    # Finite FP32 inputs whose reduction is not representable in FP32.
+    extreme = torch.full((1, 4, 2), torch.finfo(torch.float32).max)
+    with pytest.raises(ValueError, match='Nonfinite pooled'):
+        statistics_pool(extreme)
+
+
+def test_pool_shape_guards():
+    for value in (torch.zeros(2, 4), torch.zeros(1, 2, 0)):
+        with pytest.raises(ValueError, match='frame sequence'):
+            statistics_pool(value)
+
+
+def test_duplicate_snapshot_and_precision_restoration(prepared, tmp_path):
+    import shutil
+
+    report, root = prepared
+    first = _tiny_export(tmp_path / 'first', 'wav2vec2')
+    second = tmp_path / 'second'
+    shutil.copytree(first, second)
+    original = (torch.get_float32_matmul_precision(),
+                torch.backends.cuda.matmul.allow_tf32,
+                torch.backends.cudnn.allow_tf32)
+    with pytest.raises(ValueError, match='Duplicate encoder snapshot'):
+        compare_frozen(report, root, [first, second], regularization=(1.,))
+    assert (torch.get_float32_matmul_precision(), torch.backends.cuda.matmul.allow_tf32,
+            torch.backends.cudnn.allow_tf32) == original
+
+
+def test_comparison_rejects_short_utterance(prepared, tmp_path):
+    report, root = prepared
+    records = [SpeechRecord(**{k: row[k] for k in (
+        'utterance_id', 'speaker_id', 'audio_path', 'emotion', 'split')})
+        for row in report['records']]
+    short = next(r for r in records if r.split == 'train')
+    with wave.open(str(root / short.audio_path), 'wb') as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(16000)
+        out.writeframes(np.arange(16, dtype='<i2').tobytes())
+    prepared_report = prepare_manifest(records, root)
+    model = _tiny_export(tmp_path / 'encoder', 'wav2vec2')
+    with pytest.raises(ValueError, match='too short'):
+        compare_frozen(prepared_report, root, [model], regularization=(1.,))
+
+
+def test_comparison_rejects_label_order_change(prepared, tmp_path, monkeypatch):
+    from neuroforge import speech_encoder_comparison as comparison
+
+    report, root = prepared
+    model = _tiny_export(tmp_path / 'encoder', 'wav2vec2')
+    original = comparison._features
+
+    def changed_features(rows, root, encoder=None):
+        features, labels = original(rows, root, encoder)
+        if encoder is not None:
+            labels = labels[::-1]
+        return features, labels
+
+    monkeypatch.setattr(comparison, '_features', changed_features)
+    with pytest.raises(RuntimeError, match='Label order changed'):
+        compare_frozen(report, root, [model], regularization=(1.,))
+
+
+def test_linear_probe_checks_probability_column_order(monkeypatch):
+    from neuroforge import speech_encoder_comparison as comparison
+
+    class WrongOrder:
+        classes_ = ['sad', 'happy']
+
+        def fit(self, x, y):
+            return self
+
+        def predict_proba(self, x):
+            pytest.fail('Wrong class order must fail before prediction')
+
+    monkeypatch.setattr(comparison, 'make_pipeline', lambda *args: WrongOrder())
+    x = np.zeros((2, 3))
+    y = np.array(['happy', 'sad'])
+    with pytest.raises(RuntimeError, match='classifier label order'):
+        comparison._probe(['happy', 'sad'], x, y, x, y, [1.], 42)
+
+
+@pytest.mark.parametrize('fault', ['suffix', 'symlink'])
+def test_comparison_cli_rejects_invalid_output(tmp_path, monkeypatch, fault):
+    from neuroforge.speech_encoder_comparison import main
+
+    output = tmp_path / ('report.txt' if fault == 'suffix' else 'report.json')
+    if fault == 'symlink':
+        output.symlink_to(tmp_path / 'missing')
+    monkeypatch.setattr('sys.argv', ['speech_encoder_comparison', 'unused.json',
+                                    '--root', str(tmp_path), '--models', 'unused',
+                                    '--output-json', str(output)])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert not output.exists()
