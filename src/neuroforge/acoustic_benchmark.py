@@ -106,11 +106,15 @@ def main():
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--output-json', type=Path, required=True)
     args = parser.parse_args()
+    output = args.output_json
+    if output.suffix.lower() != '.json' or output.exists() or output.is_symlink():
+        parser.error('Choose a new .json output file')
     report = benchmark(args.rates, args.seconds, warmup=args.warmup,
                        iterations=args.iterations, seed=args.seed)
-    args.output_json.parent.mkdir(parents=True, exist_ok=True)
-    args.output_json.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n',
-                                encoding='utf-8')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open('x', encoding='utf-8') as target:
+        json.dump(report, target, indent=2, allow_nan=False)
+        target.write('\n')
     print(f"Measured {len(report['results'])} synthetic acoustic workloads on CPU")
 
 
