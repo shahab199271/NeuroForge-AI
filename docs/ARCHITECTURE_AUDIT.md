@@ -21,13 +21,17 @@ All reporting sources inspected for measurement scope, roofline units, seed hand
 ## Follow-up candidates
 
 - Acoustic benchmark exclusive output creation and regression tests landed on the reviewed branch; CI #397 passed.
-- Check concurrent first model load in API and training CLI validation; add focused regression tests for confirmed defects.
+- Concurrent first model load fixed with a lock around the cached loader; regression added. Training CLI validation remains to inspect.
 - Examine 32-bit Triton index products against supported workload bounds; align with existing 64-bit grouped and packed kernel indexing where needed.
 - Check benchmark device accounting for multi-device models; do not report single-device statistics as aggregate memory.
 - Remove repetitive current hardware-status prose from module descriptions where it is redundant with the consolidated validation report.
 
 ## Remaining gates
 
-- Inspect the remaining 26 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
+- Inspect the remaining 19 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
 - Resolve confirmed defects with targeted tests, refresh recorded CI snapshot, then require successful CI on the latest PR head before merge.
 - Continue with real speech experiments according to `ACCURACY_FIRST_ROADMAP.md` only after review closure. Keep validation evidence centralized in `VALIDATION_REPORT.md`.
+
+## Checkpoint 2026-12-05 (CI #404 passed)
+
+Reviewed seven additional LLM test files: `test_core.py`, `test_training.py`, `test_distillation.py`, `test_evaluate.py`, `test_benchmark.py`, `test_api.py`, `test_integration_offline.py` (11/30 cumulative). Checked answer masking, independent FP64 loss/gradient oracle, invalid generation accounting, latency statistics, API contracts and offline adapter roundtrip. The API cache allowed concurrent first-load duplication; serialize cache access and add a concurrent regression. New CI required. Offline adapter roundtrip currently verifies shape, not identical logits; retain as a follow-up test improvement.
