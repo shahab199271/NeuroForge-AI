@@ -2,11 +2,9 @@
 # Maintainer: Shahab Baloochi
 
 """Experimental forward-only fused operators and tiled matrix multiplication."""
-import math
-
 import torch
 
-from .ops import _backend, _validate, rmsnorm
+from .ops import _backend, _epsilon_root, _validate, rmsnorm
 
 
 def _match(x: torch.Tensor, y: torch.Tensor) -> None:
@@ -23,11 +21,10 @@ def residual_rmsnorm(x: torch.Tensor, residual: torch.Tensor, weight: torch.Tens
     _match(x, weight)
     if x.shape != residual.shape or weight.shape != (x.shape[-1],):
         raise ValueError('Invalid residual or weight shape')
-    if not math.isfinite(eps) or eps <= 0:
-        raise ValueError('eps must be finite and positive')
+    root = _epsilon_root(eps)
     if _backend(x, backend, residual, weight):
         from .advanced_triton import run_residual
-        return run_residual(x, residual, weight, eps)
+        return run_residual(x, residual, weight, root)
     summed = x + residual
     return rmsnorm(summed, weight, eps, backend='torch'), summed
 

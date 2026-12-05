@@ -146,3 +146,19 @@ def test_gpu_quantized_benchmark_acceptance(gpu):
         assert len(row['cuda_events']['samples_ms']) == 2
         assert row['cuda_allocator']['incremental_peak_allocated_bytes'] >= 0
         assert row['execution_error']['max_abs'] < 2e-4
+
+
+@pytest.mark.parametrize('dtype', [torch.float32, torch.bfloat16])
+def test_gpu_scaled_rmsnorm_extreme_finite(gpu, dtype):
+    from neuroforge.kernels import rmsnorm
+    from neuroforge.kernels.advanced import residual_rmsnorm
+
+    x = torch.tensor([[1e20, -1e20, 5e19], [0., 0., 0.]], dtype=dtype, device=gpu)
+    w = torch.tensor([1., 0.5, 2.], dtype=dtype, device=gpu)
+    for result, source in (
+            (rmsnorm(x, w, backend='triton'), x),
+            residual_rmsnorm(x, x, w, backend='triton')):
+        ref = source.cpu().double()
+        expected = (ref * torch.rsqrt(ref.square().mean(-1, keepdim=True) + 1e-6)
+                    * w.cpu().double()).to(dtype)
+        torch.testing.assert_close(result.cpu(), expected, rtol=0.01, atol=1e-6)

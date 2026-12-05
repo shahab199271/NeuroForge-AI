@@ -91,3 +91,49 @@ def test_softmax_extreme_values():
 def test_unknown_backend():
     with pytest.raises(ValueError):
         softmax(torch.ones(7), backend='invalid')
+
+
+@pytest.mark.parametrize('dtype', [torch.float32, torch.bfloat16])
+@pytest.mark.parametrize('magnitude', [1e20, 1e37, 1e-30])
+def test_rmsnorm_extreme_finite_fp64_oracle(dtype, magnitude):
+    x = torch.tensor([[magnitude, -magnitude, magnitude / 2], [0., 0., 0.]],
+                     dtype=dtype)
+    weight = torch.tensor([1., 0.5, -2.], dtype=dtype)
+    expected = (x.double() * torch.rsqrt(x.double().square().mean(-1, keepdim=True)
+                                        + 1e-6) * weight.double()).to(dtype)
+    actual = rmsnorm(x, weight, backend='torch')
+    torch.testing.assert_close(actual, expected, rtol=2e-6, atol=0)
+    assert bool(torch.isfinite(actual).all())
+
+
+@pytest.mark.parametrize('eps', [1e-300, 1e300])
+def test_rmsnorm_unrepresentable_epsilon_root(eps):
+    with pytest.raises(ValueError, match='FP32 square root'):
+        rmsnorm(torch.ones(3), torch.ones(3), eps, backend='torch')
+
+
+@pytest.mark.parametrize('values', [[0., 0., 0.], [1., -2., 4.], [1e20, -1e20, 5e19]])
+def test_scaled_rmsnorm_gradient_against_fp64(values):
+    x = torch.tensor(values, dtype=torch.float32, requires_grad=True)
+    weight = torch.tensor([0.3, -0.5, 0.8], requires_grad=True)
+    y = rmsnorm(x, weight, backend='torch')
+    y.sum().backward()
+    r = x.detach().double().requires_grad_()
+    w = weight.detach().double().requires_grad_()
+    (r * torch.rsqrt(r.square().mean() + 1e-6) * w).sum().backward()
+    torch.testing.assert_close(x.grad, r.grad.float(), rtol=3e-5, atol=0)
+    torch.testing.assert_close(weight.grad, w.grad.float(), rtol=3e-6, atol=0)
+
+
+def test_residual_rmsnorm_extreme_finite_fp64_oracle():
+    from neuroforge.kernels.advanced import residual_rmsnorm
+
+    x = torch.tensor([[1e20, -2e20, 3e20]])
+    residual = torch.tensor([[1e20, 1e20, -1e20]])
+    weight = torch.tensor([1., 0.5, 2.])
+    y, summed = residual_rmsnorm(x, residual, weight, backend='torch')
+    assert torch.equal(summed, x + residual)
+    ref = summed.double()
+    expected = (ref * torch.rsqrt(ref.square().mean(-1, keepdim=True) + 1e-6)
+                * weight.double()).float()
+    torch.testing.assert_close(y, expected, rtol=2e-6, atol=0)
