@@ -11,7 +11,7 @@ from pathlib import Path
 from datasets import load_dataset
 from sklearn.metrics import accuracy_score, f1_score
 
-from .core import BASE_MODEL, load_model, predict
+from .core import BASE_MODEL, DEFAULT_CONTEXT_LENGTH, PROMPT_PROTOCOL, load_model, predict
 
 
 def calculate_metrics(targets: list[str], predictions: list[str | None]) -> dict:
@@ -44,11 +44,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adapter", help="Trained LoRA/QLoRA adapter; omit for untrained baseline")
     parser.add_argument("--model", default=BASE_MODEL)
+    parser.add_argument("--max-length", type=int, default=DEFAULT_CONTEXT_LENGTH)
     parser.add_argument("--test-samples", type=int, default=200)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--load-in-4bit", action="store_true")
     parser.add_argument("--output-json", help="Save reproducible evaluation summary")
     args = parser.parse_args()
+    if args.max_length < 2:
+        parser.error("--max-length must be at least two")
     if args.test_samples < 1:
         parser.error("--test-samples must be positive")
     if args.adapter:
@@ -61,7 +64,7 @@ def main():
     dataset = dataset.select(range(min(args.test_samples, len(dataset))))
     targets, predictions = [], []
     for example in dataset:
-        label, _ = predict(example["text"], tokenizer, model)
+        label, _ = predict(example["text"], tokenizer, model, max_length=args.max_length)
         predictions.append(label)
         targets.append("positive" if example["label"] == 1 else "negative")
 
@@ -69,6 +72,8 @@ def main():
     report.update({
         "base_model": args.model,
         "adapter": args.adapter,
+        "max_length": args.max_length,
+        "prompt_protocol": PROMPT_PROTOCOL,
         "four_bit_inference": args.load_in_4bit,
         "dataset": "stanfordnlp/imdb",
         "split": "test",

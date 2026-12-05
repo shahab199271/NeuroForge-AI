@@ -23,20 +23,15 @@ from transformers import (
     set_seed,
 )
 
-from .core import BASE_MODEL, make_messages
+from .core import BASE_MODEL, DEFAULT_CONTEXT_LENGTH, PROMPT_PROTOCOL, answer_token_ids, prompt_token_ids
 
 
-def build_example(review: str, label: int, tokenizer, max_length: int = 384) -> dict:
-    """Keep the answer in the context and mask all prompt loss positions."""
-    prompt = tokenizer.apply_chat_template(
-        make_messages(review), tokenize=False, add_generation_prompt=True
-    )
-    answer = ("negative" if label == 0 else "positive") + tokenizer.eos_token
-    prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
-    answer_ids = tokenizer(answer, add_special_tokens=False)["input_ids"]
-    if len(answer_ids) >= max_length:
-        raise ValueError("max_length must exceed answer token count")
-    prompt_ids = prompt_ids[-(max_length - len(answer_ids)) :]
+def build_example(
+    review: str, label: int, tokenizer, max_length: int = DEFAULT_CONTEXT_LENGTH
+) -> dict:
+    """Mask the same prompt used for inference, supervising only the answer."""
+    answer_ids = answer_token_ids(label, tokenizer)
+    prompt_ids = prompt_token_ids(review, tokenizer, max_length)
     ids = prompt_ids + answer_ids
     return {
         "input_ids": ids,
@@ -52,7 +47,7 @@ def main():
     parser.add_argument("--train-samples", type=int, default=2000)
     parser.add_argument("--eval-samples", type=int, default=300)
     parser.add_argument("--epochs", type=float, default=1)
-    parser.add_argument("--max-length", type=int, default=384)
+    parser.add_argument("--max-length", type=int, default=DEFAULT_CONTEXT_LENGTH)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--learning-rate", type=float, default=2e-4)
@@ -128,7 +123,7 @@ def main():
     model.print_trainable_parameters()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "experiment_config.json").write_text(json.dumps(vars(args), indent=2))
+    (output_dir / "experiment_config.json").write_text(json.dumps({**vars(args), "prompt_protocol": PROMPT_PROTOCOL}, indent=2))
     training_args = TrainingArguments(
         output_dir=str(output_dir),
         num_train_epochs=args.epochs,
