@@ -15,7 +15,8 @@ This is not a model-accuracy guarantee.
 Quantization produces temporary INT8 codes before byte packing. Separate
 kernels avoid competing writes when an odd group boundary splits a byte.
 Unpacking is exact for valid codes. Reconstruction currently materializes
-INT8 and FP32 tensors; fused dequantization/GEMM is a later milestone.
+INT8 and FP32 tensors. The [fused GEMM](GPU_KERNEL_PHASE3_INT4_GEMM.md)
+provides a separate packed-weight computation path.
 
 ```python
 import torch
@@ -41,7 +42,4 @@ pytest -q -rs tests/test_int4.py
 ruff check src tests
 ```
 
-Local combined kernel suite using prior phase archives: 125 passed, 65 skipped
-(no GPU), 18 warnings. Python bytecode compilation succeeded. Ruff was not
-installed locally. GPU compilation, numerical validation, benchmarking, and
-full current-main CI remain pending. No performance gain is claimed.
+[Current validation evidence](VALIDATION_REPORT.md).

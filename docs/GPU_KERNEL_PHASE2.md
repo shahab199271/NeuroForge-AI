@@ -19,10 +19,7 @@ pytest -q -rs tests/test_gpu_kernels.py tests/test_advanced_kernels.py tests/tes
 ruff check src tests
 ```
 
-Initial CPU-only run of the combined kernel test suite: 38 passed, 12 skipped.
-Additional boundary tests are included; consult CI for current validation status.
-Python bytecode compilation passed; this does not compile Triton GPU kernels.
-GPU validation and Qwen integration remain pending. No speedup is claimed.
+Boundary cases and the analytical cost model are included in regression tests.
 
 ## Benchmark and analytical roofline
 
@@ -62,4 +59,4 @@ The model computes intensity F/B and ideal time max(F/P, B/W), excluding launch
 overhead and other hardware constraints. Use Nsight Compute or equivalent to
 measure actual memory traffic, occupancy and achieved throughput later.
 
-No GPU measurements or Qwen integration yet.
+[Current validation evidence](VALIDATION_REPORT.md).

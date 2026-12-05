@@ -39,11 +39,12 @@ ruff check src tests
 
 No new dependencies are required for CPU fallback. For explicit `backend="triton"`,
 use an NVIDIA Ampere+ GPU and compatible PyTorch/Triton installation as in phase 1.
-GPU compilation and runtime validation have not been performed. The tests compare
+The tests compare
 against PyTorch, check reconstruction error, and cover zero rows, rounding ties,
 strided inputs, unusual widths, extreme finite values and invalid inputs.
 
 Storage for R rows of width D is R(D+4) bytes, excluding metadata and temporary
 buffers. That is not a measured runtime VRAM reduction: reconstruction allocates
-an FP32 tensor. Group-wise scales, packed INT4, fused dequantization/GEMM, model
-integration and performance measurement are subsequent milestones.
+an FP32 tensor. See the [kernel register](GPU_KERNEL_STATUS.md) for subsequent formats and operators.
+
+[Current validation evidence](VALIDATION_REPORT.md).

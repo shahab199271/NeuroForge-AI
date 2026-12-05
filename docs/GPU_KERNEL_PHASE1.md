@@ -1,14 +1,12 @@
 # GPU Kernel Lab — Phase 1
 
-Status: reviewed implementation candidate; 24 CPU tests passed, 9 GPU cases skipped. NVIDIA GPU execution and full repository regression testing pending.
-
 This additive overlay targets the existing `src/neuroforge` layout. Existing training,
 PEFT, distillation, evaluation, serving and benchmark entry points remain untouched.
 Triton is optional; install a CUDA-compatible PyTorch/Triton pair in a Linux/WSL2
 virtual environment. Do not replace a working CUDA environment blindly.
 
 ## Operators
-- RMSNorm: one row per program, FP32 sum of squares and scaling.
+- RMSNorm: one row per program, scaled FP32 reduction to avoid square overflow.
 - Softmax: one row per program, max subtraction, masked tails and FP32 reduction.
 - SwiGLU: elementwise SiLU(gate) times up, fused in one program.
 
@@ -20,12 +18,11 @@ width <= 8192; larger rows use the PyTorch fallback in auto mode. SwiGLU is tile
 and does not have this row-width limit. Forward-mode AD also uses the fallback. No backward
 kernel, native CUDA C++, Qwen module replacement or claimed speedup in this phase.
 
-## Run from the repository root after copying the overlay
+## Run from the repository root
 
 ```bash
 pip install -e '.[dev]'
-# In a compatible CUDA environment only, if Triton is not already installed:
-pip install triton
+# Use the matched PyTorch/Triton environment from the hardware protocol.
 pytest -q -rs tests/test_gpu_kernels.py
 ruff check src tests
 python -m neuroforge.kernel_benchmark --dtype float16 --output-json outputs/kernels_fp16.json
@@ -41,3 +38,5 @@ representative widths, devices and dtypes. Existing full test suite must also pa
 Background reading: official Triton tutorials on fused softmax and layer normalization
 (https://triton-lang.org/main/getting-started/tutorials/). Independent implementation;
 2026 paper reproduction and adaptive tuning are deferred to later phases.
+
+[Current validation evidence](VALIDATION_REPORT.md).
