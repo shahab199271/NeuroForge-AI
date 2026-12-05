@@ -13,6 +13,7 @@ from .core import BASE_MODEL, DEFAULT_CONTEXT_LENGTH, load_model, predict
 
 app = FastAPI(title="NeuroForge AI", version="0.1.0")
 _inference_lock = Lock()
+_runtime_lock = Lock()
 
 
 class SentimentRequest(BaseModel):
@@ -24,8 +25,14 @@ class SentimentResponse(BaseModel):
     raw_output: str
 
 
-@lru_cache(maxsize=1)
 def get_runtime():
+    # lru_cache alone permits concurrent cache misses to load duplicate models.
+    with _runtime_lock:
+        return _load_runtime()
+
+
+@lru_cache(maxsize=1)
+def _load_runtime():
     adapter = os.environ.get("NEUROFORGE_ADAPTER")
     if not adapter:
         raise RuntimeError("NEUROFORGE_ADAPTER must point to a trained local adapter")
