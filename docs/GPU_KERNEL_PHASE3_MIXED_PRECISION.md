@@ -2,7 +2,7 @@
 
 Phase 3.5 adds an opt-in wrapper around the phase 3.4 GEMM. Existing
 `int4_matmul` calls retain their behavior. The packed weight layout, FP32
-scales and Triton tile geometry are unchanged. This is floating-point
+scales and default Triton tile geometry are unchanged. This is floating-point
 operand selection with INT4 weight storage, not native INT4 arithmetic.
 
 ## API and selection policy
@@ -70,4 +70,5 @@ The archived local execution record is not independently verifiable.
 The linked GitHub Actions log is the recorded CPU evidence.
 [CI 104](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46046434817)
 passed the full suite (212 passed, 92 skipped, 4 warnings).
-No GPU compilation, runtime or performance measurements are verified.
+
+[Current validation evidence](VALIDATION_REPORT.md).

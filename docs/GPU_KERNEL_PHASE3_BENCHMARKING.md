@@ -71,9 +71,7 @@ and resets CUDA allocator peaks. No production service should share it.
   workload orders and control hardware conditions before claiming speedups.
 
 CI runs a small measured CPU smoke sweep and archives its JSON; this
-validates report generation rather than ranking performance. GPU acceptance
-is opt-in. Larger workload suites and controlled repeated GPU runs remain planned
-follow-ups. No measured GPU speedup is claimed.
+validates report generation rather than ranking performance. For larger experiments use the matched-workload protocol.
 
 ## Application roadmap
 
@@ -81,7 +79,7 @@ After the numerical and performance infrastructure is validated, the
 planned application is multimodal speech and text emotion recognition:
 an acoustic branch for prosody/emotion, a speech-to-text branch for
 language sentiment, and evaluation of their fusion. The phase 4.1 acoustic feature front end is a separate implementation;
-classification, transcription and fusion remain planned. Current sentiment analysis uses
+classification and frozen encoder comparison are implemented separately; see the [research roadmap](ACCURACY_FIRST_ROADMAP.md) for subsequent phases. Current sentiment analysis uses
 text; the custom kernels are not yet integrated into Qwen.
 
 ## Comparative reports
@@ -116,4 +114,5 @@ allocated/reserved peaks and tuning-evidence presence, and preserves source
 metadata. CPU parser fixtures with synthetic CUDA fields test validation
 logic only; they are not measured GPU results. The follow-up passed [CI 287](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46695503809)
 with 407 passing tests, 110 skips and 4 warnings. PR 20 is merged.
-No GPU runtime or performance claim is made.
+
+[Current validation evidence](VALIDATION_REPORT.md).
