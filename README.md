@@ -45,11 +45,11 @@ compression and deployment.
 
 ### Engineering dashboard
 
-Recorded snapshot: **CI #381 · 5 December 2026**
+Recorded snapshot: **CI #391 · 5 December 2026**
 
 | Passing tests | Numerical property examples | CPU-facing kernel coverage | Matched configurations |
 | :---: | :---: | :---: | :---: |
-| **712** | **1,800** | **89.23%** | **48** |
+| **731** | **1,800** | **89.23%** | **48** |
 
 | Acoustic classifier | Frozen speech encoder | Encoder comparison | Corpus importer | Autotuning policy |
 | :---: | :---: | :---: | :---: | :---: |
@@ -57,8 +57,7 @@ Recorded snapshot: **CI #381 · 5 December 2026**
 
 Coverage measures executed statements and branches, not prediction accuracy.
 [Validation report](docs/VALIDATION_REPORT.md) ·
-[CI #381](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47515006483) ·
-[Scientific artifacts](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47515006483/artifacts/15930593871)
+[CI #391](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47537569588)
 
 ## Architecture
 
