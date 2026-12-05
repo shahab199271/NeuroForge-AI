@@ -57,7 +57,7 @@ comparison on local snapshots and validation-only linear probes. [CI 357](https:
 passed 596 tests (110 skipped, 4 warnings), including 29 offline encoder
 tests. Frozen encoder coverage was 86%, comparison 94%. PR 26 merged at
 `7d2a8425268bc7356297b0225e3b92218698d469`, matching the tested tree.
-[Phase 4.4b](REAL_SPEECH_CORPORA_PHASE44B.md) adds corpus import and the first real-corpus experiment protocol; CI pending. Fine-tuning, learned pooling and real-corpus evaluation follow.
+[Phase 4.4b](REAL_SPEECH_CORPORA_PHASE44B.md) adds corpus import and the first real-corpus experiment protocol (merged PR 27). [Scientific hardening](SCIENTIFIC_HARDENING_PHASE44B.md) adds balanced RAVDESS actor strata and numerical corrections (merged PR 28). Fine-tuning, learned pooling and real-corpus evaluation follow.
 
 1. Obtain real datasets under appropriate licenses. Initial candidates:
    RAVDESS and CREMA-D (acted speech), IEMOCAP and MSP-Podcast (dialogue
@@ -95,4 +95,6 @@ workloads and hardware. Set acceptable quality degradation on validation
 before choosing an optimization; report the accuracy/efficiency Pareto
 frontier. Run GPU correctness and sanitizer checks before publishing
 speedups. Existing kernels have not yet been integrated into the speech
-encoder or Qwen. No GPU runtime or real-speech accuracy claim is made.
+encoder or Qwen.
+
+[Current validation evidence](VALIDATION_REPORT.md).

@@ -1,6 +1,6 @@
 # Pre-results engineering audit
 
-Audit date: 2026-11-20. Results are deliberately omitted: no claim of trained checkpoints or validated inference acceleration.
+Historical audit date: 2026-11-20. This file records the initial planning snapshot; use the [current validation report](VALIDATION_REPORT.md) for updated evidence. Results are deliberately omitted: no claim of trained checkpoints or validated inference acceleration.
 
 ## Verified in the public GitHub repository
 - Repository is public, contains Python package / training / evaluation / benchmarks / API / CI / docs.
@@ -23,3 +23,5 @@ Audit date: 2026-11-20. Results are deliberately omitted: no claim of trained ch
 
 ## Scientific reporting rules
 Never conflate QLoRA **training** with quantized **inference**. Include a non-fine-tuned baseline, fixed held-out split, repeated seeds, and paired prompt lengths. Report quality alongside size, GPU peak memory, P50/P95 latency, and hardware details. Zero completed experiments means **no benchmark figures yet**.
+
+[Current validation evidence](VALIDATION_REPORT.md).
