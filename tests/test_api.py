@@ -39,3 +39,39 @@ def test_api_uses_configured_context_budget(monkeypatch):
     monkeypatch.setattr(api, "predict", prediction)
     assert client.post("/analyze", json={"text": "Great film."}).status_code == 200
     assert captured == {"max_length": 512}
+
+
+def test_concurrent_first_runtime_load(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, Event
+
+    api._load_runtime.cache_clear()
+    monkeypatch.setenv('NEUROFORGE_ADAPTER', 'local-test')
+    entered = Event()
+    release = Event()
+    start = Barrier(2)
+    calls = []
+    runtime = (object(), object())
+
+    def load(*args):
+        calls.append(args)
+        entered.set()
+        assert release.wait(5)
+        return runtime
+
+    def request():
+        start.wait(timeout=5)
+        return api.get_runtime()
+
+    monkeypatch.setattr(api, 'load_model', load)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(request) for _ in range(2)]
+            try:
+                assert entered.wait(5)
+            finally:
+                release.set()
+            assert all(f.result(timeout=5) is runtime for f in futures)
+        assert len(calls) == 1
+    finally:
+        api._load_runtime.cache_clear()
