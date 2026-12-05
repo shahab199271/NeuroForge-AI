@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "neuroforge-ai"
 version = "0.1.0"
 maintainers = [{name = "Shahab Baloochi"}]
-description = "Reproducible LLM fine-tuning, evaluation, benchmarking and serving"
+description = "Scientific AI engineering: model adaptation, numerical kernels and speech emotion research"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

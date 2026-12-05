@@ -16,12 +16,15 @@ jobs:
           python-version: '3.11'
       - run: pip install -e '.[dev]'
       - run: python -m pip check
+      - name: Compile all Python source and tests
+        run: python -m compileall -q src tests
       - run: ruff check src tests
       - name: Static type checking (coverage and autotuning policy)
         run: mypy --strict --follow-imports=silent src/neuroforge/kernel_coverage.py src/neuroforge/kernels/int4_autotune.py
       - name: Full regression and kernel branch coverage
         run: |
           mkdir -p outputs/validation
+          python -m pip freeze --all > outputs/validation/environment.txt
           pytest -q --cov=neuroforge.kernels --cov-branch --cov-report=term-missing --cov-report=json:outputs/validation/kernel-coverage.json --junitxml=outputs/validation/pytest.xml
       - name: Coverage regression gates
         run: python -m neuroforge.kernel_coverage outputs/validation/kernel-coverage.json --cpu-min 80 --whole-min 55
