@@ -54,13 +54,12 @@ methodology. This section is the single current status summary; historical
 CI logs are preserved. No hardware run is inferred from implementation,
 dependency installation or CPU coverage.
 
-## Current development revision
+## Architecture revision — 5 December 2026
 
 The architecture-cleanup change shares the prompt context protocol across
 training, distillation, evaluation, benchmarking and the API. It adds
 template-preservation tests and complete Python source compilation in CI.
-The baseline figures above are the last verified snapshot until this
-revision's CI completes.
+The architecture revision passed [CI #391](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47537569588) on head `67782ea7267df8ebe3be1834f067f1f0906d3ab9`: 731 passed, 0 failed, 112 skipped, 4 warnings. All workflow steps and coverage gates passed. CPU-facing kernel coverage was 89.23%, whole kernel coverage 60.73%, and corpus importer coverage 98.91%. The earlier baseline is retained for historical comparison.
 
 ## Reporting template for the final experiment
 
