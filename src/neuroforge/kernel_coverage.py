@@ -19,15 +19,27 @@ CPU_MODULES = frozenset({
 def coverage_summary(report: dict[str, Any]) -> dict[str, float]:
     """Use covered lines plus covered branches, not an average of percentages."""
     found: dict[str, dict[str, Any]] = {}
+    summaries = []
     for name, info in report['files'].items():
         path = Path(name)
+        summary = info['summary']
+        for total_key, covered_key in (('num_statements', 'covered_lines'),
+                                       ('num_branches', 'covered_branches')):
+            total, covered = summary[total_key], summary[covered_key]
+            if type(total) is not int or type(covered) is not int or not 0 <= covered <= total:
+                raise ValueError('Invalid per-module coverage counts')
+        summaries.append(summary)
         if path.name in CPU_MODULES and path.parent.name == 'kernels':
             if path.name in found:
                 raise ValueError(f'Duplicate module: {path.name}')
             found[path.name] = info['summary']
     if set(found) != CPU_MODULES:
         raise ValueError(f'Missing CPU-facing modules: {CPU_MODULES - set(found)}')
-    if not report['meta']['branch_coverage']:
+    for key in ('num_statements', 'covered_lines', 'num_branches', 'covered_branches'):
+        total = report['totals'][key]
+        if type(total) is not int or total != sum(s[key] for s in summaries):
+            raise ValueError('Inconsistent coverage totals')
+    if report['meta']['branch_coverage'] is not True:
         raise ValueError('Branch coverage is required')
 
     def percent(items: list[dict[str, Any]]) -> float:
