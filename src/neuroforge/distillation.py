@@ -18,7 +18,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from .core import BASE_MODEL
+from .core import BASE_MODEL, DEFAULT_CONTEXT_LENGTH, PROMPT_PROTOCOL
 from .train import build_example
 
 
@@ -75,7 +75,7 @@ def distillation_loss(
 
 
 class DistillationModule(nn.Module):
-    """Pytorch training component; teacher has no trainable gradients."""
+    """PyTorch training component; teacher has no trainable gradients."""
 
     def __init__(self, student: nn.Module, teacher: nn.Module, temperature=2.0, alpha=0.5):
         super().__init__()
@@ -119,7 +119,7 @@ def main():
     parser.add_argument("--output-dir", default="outputs/distilled-student")
     parser.add_argument("--train-samples", type=int, default=1000)
     parser.add_argument("--eval-samples", type=int, default=200)
-    parser.add_argument("--max-length", type=int, default=256)
+    parser.add_argument("--max-length", type=int, default=DEFAULT_CONTEXT_LENGTH)
     parser.add_argument("--epochs", type=float, default=1.0)
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--grad-accum", type=int, default=8)
@@ -206,7 +206,7 @@ def main():
 
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "distillation_config.json").write_text(json.dumps(vars(args), indent=2))
+    (out / "distillation_config.json").write_text(json.dumps({**vars(args), "prompt_protocol": PROMPT_PROTOCOL}, indent=2))
     trainer = KDTrainer(
         model=module,
         args=TrainingArguments(

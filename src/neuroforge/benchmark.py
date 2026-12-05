@@ -20,7 +20,7 @@ from pathlib import Path
 
 import torch
 
-from .core import BASE_MODEL, load_base_model, load_model, predict
+from .core import BASE_MODEL, DEFAULT_CONTEXT_LENGTH, PROMPT_PROTOCOL, load_base_model, load_model, predict
 
 
 def latency_summary(samples_ms: list[float]) -> dict:
@@ -74,6 +74,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adapter", help="Local adapter path (omit for base model)")
     parser.add_argument("--model", default=BASE_MODEL)
+    parser.add_argument("--max-length", type=int, default=DEFAULT_CONTEXT_LENGTH)
     parser.add_argument("--iterations", type=int, default=50)
     parser.add_argument("--warmup", type=int, default=10)
     parser.add_argument("--load-in-4bit", action="store_true")
@@ -81,6 +82,8 @@ def main():
     parser.add_argument("--input-file", help="UTF-8 text file: one test review per line")
     parser.add_argument("--output-json", help="Write machine-readable measured results")
     args = parser.parse_args()
+    if args.max_length < 2:
+        parser.error("--max-length must be at least two")
     if args.iterations < 1 or args.warmup < 0:
         parser.error("iterations >= 1 and warmup >= 0 required")
 
@@ -106,7 +109,7 @@ def main():
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         started = time.perf_counter()
-        label, raw = predict(review, tokenizer, model)
+        label, raw = predict(review, tokenizer, model, max_length=args.max_length)
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         return 1000 * (time.perf_counter() - started), label, raw
@@ -129,6 +132,8 @@ def main():
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "model": args.model,
         "adapter": args.adapter,
+        "max_length": args.max_length,
+        "prompt_protocol": PROMPT_PROTOCOL,
         "four_bit_inference": args.load_in_4bit,
         "iterations": args.iterations,
         "warmup": args.warmup,

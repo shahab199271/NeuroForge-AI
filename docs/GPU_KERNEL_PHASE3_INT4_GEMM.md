@@ -6,7 +6,7 @@ scales `[N,ceil(K/group_size)]`. The output is `[M,N]` in FP32. Weights follow
 phase 3.3: low nibble first, signed two's-complement, -8 reserved, odd-width
 high nibble zero. The effective group width is min(group_size,K).
 
-The fused Triton program assigns one output tile (16x32) per program and
+The fused Triton program assigns one output tile per program (default 16x32) and
 iterates K in blocks of 32. For each block, it loads the relevant packed bytes,
 extracts signed nibbles, loads their individual group scales, multiplies in
 FP32 and clamps to the finite activation dtype range. Weights are then rounded
@@ -27,7 +27,7 @@ The PyTorch reference reconstructs the full weight matrix, applies the same
 clamp and dtype rounding, disables autocast and uses FP32 matmul. CUDA reference
 precision follows the caller's PyTorch FP32 matmul settings. Tests use an FP64
 oracle on rounded operands. Auto dispatch falls back for unsupported devices;
-explicit Triton dispatch raises. GPU compilation and execution remain unverified.
+explicit Triton dispatch raises.
 
 ```python
 import torch
@@ -42,5 +42,8 @@ assert y.shape == (4, 96) and y.dtype == torch.float32
 ```
 
 Run `pytest -q tests/test_int4_gemm.py` and `ruff check src tests`.
-Fixed tiles are a conservative starting point; autotuning, performance and
-memory measurements are deferred. No speedup or peak VRAM claim is made.
+See [autotuning](GPU_KERNEL_PHASE3_AUTOTUNING.md) and
+[matched benchmarks](GPU_KERNEL_PHASE3_BENCHMARKING.md) for launch policies
+and measurement methodology.
+
+[Current validation evidence](VALIDATION_REPORT.md).
