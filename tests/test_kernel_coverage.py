@@ -33,3 +33,19 @@ def test_reject_missing_or_nonbranch_report():
     report['meta']['branch_coverage'] = False
     with pytest.raises(ValueError, match='Branch'):
         coverage_summary(report)
+
+
+@pytest.mark.parametrize('fault', ['inflated_total', 'invalid_module', 'fractional', 'boolean'])
+def test_reject_inconsistent_counts(fault):
+    report = _report()
+    row = report['files']['src/neuroforge/kernels/ops.py']['summary']
+    if fault == 'inflated_total':
+        report['totals']['covered_lines'] += 1
+    elif fault == 'invalid_module':
+        row['covered_lines'] = 9
+    elif fault == 'fractional':
+        row['covered_lines'] = 7.5
+    else:
+        row['covered_branches'] = True
+    with pytest.raises(ValueError, match='coverage'):
+        coverage_summary(report)
