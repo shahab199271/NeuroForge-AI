@@ -51,3 +51,35 @@ def test_invalid_controls(kwargs):
 def test_empty_workloads():
     with pytest.raises(ValueError):
         benchmark([], [0.1])
+
+
+@pytest.mark.parametrize('name', ['existing.json', 'invalid.txt', 'dangling.json'])
+def test_cli_preserves_existing_outputs(tmp_path, monkeypatch, name):
+    from neuroforge import acoustic_benchmark as module
+
+    output = tmp_path / name
+    if name == 'existing.json':
+        output.write_text('original', encoding='utf-8')
+    elif name == 'dangling.json':
+        output.symlink_to(tmp_path / 'missing.wav')
+    monkeypatch.setattr('sys.argv', ['benchmark', '--output-json', str(output)])
+    monkeypatch.setattr(module, 'benchmark', lambda *a, **k: pytest.fail('must reject before measurement'))
+    with pytest.raises(SystemExit) as exc:
+        module.main()
+    assert exc.value.code == 2
+    if name == 'existing.json':
+        assert output.read_text(encoding='utf-8') == 'original'
+    elif name == 'dangling.json':
+        assert output.is_symlink() and not output.exists()
+    else:
+        assert not output.exists()
+
+
+def test_cli_writes_new_report(tmp_path, monkeypatch):
+    from neuroforge import acoustic_benchmark as module
+
+    output = tmp_path / 'new.json'
+    monkeypatch.setattr('sys.argv', ['benchmark', '--output-json', str(output)])
+    monkeypatch.setattr(module, 'benchmark', lambda *a, **k: {'results': []})
+    module.main()
+    assert json.loads(output.read_text(encoding='utf-8')) == {'results': []}
