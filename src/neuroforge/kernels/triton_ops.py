@@ -8,13 +8,16 @@ import triton.language as tl
 
 
 @triton.jit
-def _rms(X, W, Y, N: tl.constexpr, B: tl.constexpr, EPS: tl.constexpr):
+def _rms(X, W, Y, N: tl.constexpr, B: tl.constexpr, EPS_ROOT: tl.constexpr):
     row = tl.program_id(0)
     i = tl.arange(0, B)
     x = tl.load(X + row * N + i, i < N, other=0).to(tl.float32)
     w = tl.load(W + i, i < N, other=0).to(tl.float32)
-    inv = tl.rsqrt(tl.sum(x * x, 0) / N + EPS)
-    tl.store(Y + row * N + i, x * inv * w, i < N)
+    scale = tl.maximum(tl.max(tl.abs(x), 0), EPS_ROOT)
+    z = tl.div_rn(x, scale)
+    e = tl.div_rn(EPS_ROOT, scale)
+    inv = tl.rsqrt(tl.sum(z * z, 0) / N + e * e)
+    tl.store(Y + row * N + i, z * inv * w, i < N)
 
 
 @triton.jit
@@ -45,13 +48,13 @@ def _row_launch(kernel, x, *args):
     return y
 
 
-def run_rmsnorm(x, weight, eps):
+def run_rmsnorm(x, weight, eps_root):
     x = x.contiguous()
     y = torch.empty_like(x)
     n = x.shape[-1]
     b = triton.next_power_of_2(n)
     with torch.cuda.device(x.device):
-        _rms[(x.numel() // n,)](x, weight.contiguous(), y, n, b, eps,
+        _rms[(x.numel() // n,)](x, weight.contiguous(), y, n, b, eps_root,
                                num_warps=4 if b <= 2048 else 8 if b <= 8192 else 16)
     return y
 

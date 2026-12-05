@@ -8,7 +8,7 @@ import triton.language as tl
 
 
 @triton.jit
-def _residual(X, R, W, Y, S, D: tl.constexpr, B: tl.constexpr, EPS: tl.constexpr):
+def _residual(X, R, W, Y, S, D: tl.constexpr, B: tl.constexpr, EPS_ROOT: tl.constexpr):
     row = tl.program_id(0)
     i = tl.arange(0, B)
     p = row * D + i
@@ -16,9 +16,12 @@ def _residual(X, R, W, Y, S, D: tl.constexpr, B: tl.constexpr, EPS: tl.constexpr
     r = tl.load(R + p, i < D, other=0).to(tl.float32)
     z = (x + r).to(X.dtype.element_ty).to(tl.float32)
     w = tl.load(W + i, i < D, other=0).to(tl.float32)
-    inv = tl.rsqrt(tl.sum(z * z, 0) / D + EPS)
+    scale = tl.maximum(tl.max(tl.abs(z), 0), EPS_ROOT)
+    norm = tl.div_rn(z, scale)
+    e = tl.div_rn(EPS_ROOT, scale)
+    inv = tl.rsqrt(tl.sum(norm * norm, 0) / D + e * e)
     tl.store(S + p, z, i < D)
-    tl.store(Y + p, z * inv * w, i < D)
+    tl.store(Y + p, norm * inv * w, i < D)
 
 
 @triton.jit
@@ -58,13 +61,13 @@ def _gemm(A, B, C, M: tl.constexpr, N: tl.constexpr, K: tl.constexpr,
              (m[:, None] < M) & (n[None, :] < N))
 
 
-def run_residual(x, residual, weight, eps):
+def run_residual(x, residual, weight, eps_root):
     x, residual, weight = x.contiguous(), residual.contiguous(), weight.contiguous()
     y, s = torch.empty_like(x), torch.empty_like(x)
     d = x.shape[-1]
     block = triton.next_power_of_2(d)
     with torch.cuda.device(x.device):
-        _residual[(x.numel()//d,)](x, residual, weight, y, s, d, block, eps,
+        _residual[(x.numel()//d,)](x, residual, weight, y, s, d, block, eps_root,
                                   num_warps=4 if block <= 2048 else 8)
     return y, s
 

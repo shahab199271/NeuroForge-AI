@@ -45,18 +45,35 @@ def _backend(x: torch.Tensor, backend: str, *others: torch.Tensor,
     return False
 
 
+def _epsilon_root(eps: float) -> float:
+    if not math.isfinite(eps) or eps <= 0:
+        raise ValueError("eps must be positive and finite")
+    root = math.sqrt(eps)
+    limits = torch.finfo(torch.float32)
+    if not limits.tiny <= root <= limits.max:
+        raise ValueError("eps must have a normal finite FP32 square root")
+    return root
+
+
 def rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float = 1e-6,
             *, backend: str = "auto") -> torch.Tensor:
     _validate(x)
     if weight.shape != (x.shape[-1],) or weight.device != x.device or weight.dtype != x.dtype:
         raise ValueError("Weight must match last dimension, dtype and device")
-    if not math.isfinite(eps) or eps <= 0:
-        raise ValueError("eps must be positive and finite")
+    root = _epsilon_root(eps)
     if _backend(x, backend, weight):
         from .triton_ops import run_rmsnorm
-        return run_rmsnorm(x, weight, eps)
+        return run_rmsnorm(x, weight, root)
     z = x.float()
-    return (z * torch.rsqrt(z.square().mean(-1, keepdim=True) + eps) * weight.float()).to(x.dtype)
+    # Scale before squaring to avoid overflow for finite large FP32/BF16
+    # inputs. The detached scale cancels algebraically, so differentiating
+    # with respect to it is unnecessary (including for forward AD).
+    root_tensor = z.new_tensor(root)
+    scale = torch.maximum(z.detach().abs().amax(-1, keepdim=True), root_tensor)
+    normalized = z / scale
+    inv = torch.rsqrt(normalized.square().mean(-1, keepdim=True)
+                      + (root_tensor / scale).square())
+    return (normalized * inv * weight.float()).to(x.dtype)
 
 
 def softmax(x: torch.Tensor, *, backend: str = "auto") -> torch.Tensor:
