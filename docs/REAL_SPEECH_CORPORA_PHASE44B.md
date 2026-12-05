@@ -103,3 +103,7 @@ speech emotion accuracy, encoder speedup or GPU result is claimed.
 ## Coverage hardening
 
 CI 366 passed 630 tests, with 34 corpus tests (73%), 29 frozen speech tests (encoder 86%, comparison 94%). The follow-up exercises actual synthetic PCM corpus inventories, CLI protection, missing actors and labels, local weight corruption, malformed encoder outputs, duplicate snapshots, and selection/precision restoration failure paths. Each of the three modules must independently meet an unrounded 96% combined statement and branch coverage gate. New results require separate CI confirmation. These are engineering checks, not real speech recognition metrics.
+
+## Revised RAVDESS split policy (Phase 4.4b+)
+
+Before any real-corpus training, stratify actors by the published odd/even actor-ID metadata, using seeded SHA-256 ranking independently within each stratum. Each stratum contributes 8 train, 2 validation and 2 test actors, with no overlap. The original seed-42 unstratified split is superseded; regenerate a new manifest before training and never select the seed based on evaluation scores. The general CREMA-D speaker-hash allocation is unchanged. See [scientific hardening](SCIENTIFIC_HARDENING_PHASE44B.md).

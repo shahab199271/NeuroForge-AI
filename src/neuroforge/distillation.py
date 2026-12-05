@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import torch
@@ -33,12 +34,21 @@ def distillation_loss(
     Causal shift: logits at t predict labels[t+1]. KL is teacher || student.
     Invalid (prompt/padded) targets are excluded *before* loss normalization.
     """
-    if temperature <= 0 or not 0 <= alpha <= 1:
-        raise ValueError("temperature > 0 and alpha in [0, 1] required")
-    if student_logits.shape != teacher_logits.shape:
-        raise ValueError("Teacher/student logits must share batch, time and vocabulary")
+    limits = torch.finfo(torch.float32)
+    if (type(temperature) not in (int, float)
+            or not math.sqrt(limits.tiny) <= temperature <= math.sqrt(limits.max)
+            or type(alpha) not in (int, float) or not 0 <= alpha <= 1):
+        raise ValueError("Finite temperature with normal FP32 square and alpha in [0, 1] required")
+    if (student_logits.ndim != 3 or student_logits.shape != teacher_logits.shape
+            or student_logits.numel() == 0 or student_logits.shape[1] < 2):
+        raise ValueError("Teacher/student logits must share nonempty batch, time and vocabulary")
     if student_logits.shape[:2] != labels.shape:
         raise ValueError("Labels shape must match batch and sequence dimensions")
+    if (not student_logits.is_floating_point() or not teacher_logits.is_floating_point()
+            or labels.dtype != torch.long):
+        raise ValueError("Logits must be floating point and labels int64")
+    if student_logits.device != teacher_logits.device or labels.device != student_logits.device:
+        raise ValueError("Teacher/student logits and labels must share device")
     s = student_logits[:, :-1, :].float()
     t = teacher_logits[:, :-1, :].detach().float()
     target = labels[:, 1:]
@@ -48,6 +58,10 @@ def distillation_loss(
     s_valid = s[valid]
     t_valid = t[valid]
     labels_valid = target[valid]
+    if not bool(((labels_valid >= 0) & (labels_valid < s.shape[-1])).all()):
+        raise ValueError('Supervised labels must be valid vocabulary indices')
+    if not bool(torch.isfinite(s_valid).all() and torch.isfinite(t_valid).all()):
+        raise ValueError('Supervised logits must be finite in FP32')
     ce = F.cross_entropy(s_valid, labels_valid)
     kd = F.kl_div(
         F.log_softmax(s_valid / temperature, dim=-1),
@@ -55,6 +69,8 @@ def distillation_loss(
         reduction="batchmean",
     ) * temperature**2
     total = (1 - alpha) * ce + alpha * kd
+    if not bool(torch.isfinite(torch.stack((total, ce, kd))).all()):
+        raise ValueError('Distillation loss exceeds finite FP32 range')
     return total, {"ce": float(ce.detach()), "kd": float(kd.detach())}
 
 
