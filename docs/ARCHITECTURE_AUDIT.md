@@ -28,10 +28,14 @@ All reporting sources inspected for measurement scope, roofline units, seed hand
 
 ## Remaining gates
 
-- Inspect the remaining 19 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
+- Inspect the remaining 16 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
 - Resolve confirmed defects with targeted tests, refresh recorded CI snapshot, then require successful CI on the latest PR head before merge.
 - Continue with real speech experiments according to `ACCURACY_FIRST_ROADMAP.md` only after review closure. Keep validation evidence centralized in `VALIDATION_REPORT.md`.
 
 ## Checkpoint 2026-12-05 (CI #404 passed)
 
 Reviewed seven additional LLM test files: `test_core.py`, `test_training.py`, `test_distillation.py`, `test_evaluate.py`, `test_benchmark.py`, `test_api.py`, `test_integration_offline.py` (11/30 cumulative). Checked answer masking, independent FP64 loss/gradient oracle, invalid generation accounting, latency statistics, API contracts and offline adapter roundtrip. The API cache allowed concurrent first-load duplication; serialize cache access and add a concurrent regression. New CI required. Offline adapter roundtrip currently verifies shape, not identical logits; retain as a follow-up test improvement.
+
+## Checkpoint 2026-12-06 (CI #409 passed)
+
+Reviewed `test_acoustic_features.py`, `test_acoustic_benchmark.py`, and `test_speech_dataset.py` (14/30 cumulative). Checked analytical sine and silence references, scalar spectral comparisons, frame boundaries, deterministic workloads, timing units, speaker-disjoint splitting, duplicate waveform detection, anti-aliasing, integrity hashes and output preservation. No confirmed defect requiring a source change in these three suites. Existing tests use synthetic fixtures; they do not establish real-corpus accuracy. CI #409 passed on the preceding API fix head `46437a8`. Remaining 16 test modules and follow-up candidates still require review before merge.
