@@ -53,8 +53,11 @@ measures code execution, not prediction quality.
 ## 4.4 — High-accuracy speech model research
 
 [Phase 4.4a](FROZEN_SPEECH_PHASE44.md) implements the frozen-encoder
-comparison on local snapshots and validation-only linear probes; CI is
-pending. Fine-tuning, learned pooling and real-corpus evaluation follow.
+comparison on local snapshots and validation-only linear probes. [CI 357](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46747337948)
+passed 596 tests (110 skipped, 4 warnings), including 29 offline encoder
+tests. Frozen encoder coverage was 86%, comparison 94%. PR 26 merged at
+`7d2a8425268bc7356297b0225e3b92218698d469`, matching the tested tree.
+[Phase 4.4b](REAL_SPEECH_CORPORA_PHASE44B.md) adds corpus import and the first real-corpus experiment protocol; CI pending. Fine-tuning, learned pooling and real-corpus evaluation follow.
 
 1. Obtain real datasets under appropriate licenses. Initial candidates:
    RAVDESS and CREMA-D (acted speech), IEMOCAP and MSP-Podcast (dialogue

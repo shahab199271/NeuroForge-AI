@@ -87,6 +87,10 @@ class FrozenSpeechEncoder:
         if getattr(config, 'add_adapter', False):
             raise ValueError('Adapter-equipped encoders are not supported')
         self.family = config.model_type
+        self.hidden_size = config.hidden_size
+        self.layers = config.num_hidden_layers
+        if self.layers < 1:
+            raise ValueError('Encoder must have at least one transformer layer')
         self.extractor = AutoFeatureExtractor.from_pretrained(local, **options)
         if self.extractor.sampling_rate != TARGET_RATE:
             raise ValueError('Encoder feature extractor must use 16 kHz')
@@ -101,10 +105,6 @@ class FrozenSpeechEncoder:
         self.model.requires_grad_(False)
         if snapshot_digest(directory) != self.fingerprint:
             raise ValueError('Model snapshot changed during loading')
-        self.hidden_size = config.hidden_size
-        self.layers = config.num_hidden_layers
-        if self.layers < 1:
-            raise ValueError('Encoder must have at least one transformer layer')
 
     def describe(self):
         return {

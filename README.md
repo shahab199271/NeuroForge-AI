@@ -8,7 +8,7 @@ Maintained by **Shahab Baloochi**
 
 [![Python quality checks](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)](LICENSE)
-[![Development status](https://img.shields.io/badge/Phase-4.4a%20development-2563EB?style=flat-square)](docs/GPU_KERNEL_STATUS.md)
+[![Development status](https://img.shields.io/badge/Phase-4.4b%20development-2563EB?style=flat-square)](docs/GPU_KERNEL_STATUS.md)
 
 **Core computing & model engineering**
 
@@ -37,16 +37,16 @@ Maintained by **Shahab Baloochi**
 
 ### Engineering dashboard · Verified CPU snapshot
 
-<sub>Evidence reviewed 2026-12-01 · CI #347 executed 2026-12-01 · Phase 4.3</sub>
+<sub>Evidence reviewed 2026-12-01 · CI #357 executed 2026-12-01 · Phase 4.4a</sub>
 
 | Passing tests | Generated examples | CPU-facing coverage | Numerical configurations |
 | :---: | :---: | :---: | :---: |
-| **567** | **1,800** | **89.11%** | **48** |
+| **596** | **1,800** | **89.11%** | **48** |
 | 0 failed · 110 skipped | 9 Hypothesis properties | Lines + branches | SciPy / Matplotlib |
 
 **Autotuning policy coverage:** 100% · **Whole kernel coverage:** 60.74% · **Reproducibility:** two identical 144-row reports · **GPU runtime validation:** pending
 
-[Verified CI #347](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46743005416) · [Scientific reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46743005416/artifacts/15539254191) · [Validation protocol](docs/KERNEL_ENGINEERING_VALIDATION.md)
+[Verified CI #357](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46747337948) · [Scientific reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46747337948/artifacts/15542072587) · [Validation protocol](docs/KERNEL_ENGINEERING_VALIDATION.md)
 
 <sub>Metrics are a recorded CPU CI snapshot, not live coverage or GPU benchmark results. Technology badges describe the implementation and engineering stack; CUDA/Triton runtime and sanitizer results are not yet verified.</sub>
 
@@ -68,13 +68,13 @@ An open-source engineering project for **LLM compression, GPU kernel development
 
 ### Verified CPU validation
 
-[CI #347](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46743005416) ·
+[CI #357](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46747337948) ·
 [merged PR #24](https://github.com/shahab199271/NeuroForge-AI/pull/24) ·
-[validation reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46743005416/artifacts/15539254191)
+[validation reports](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46747337948/artifacts/15542072587)
 
 | Evidence | Result |
 | --- | ---: |
-| Full pytest suite | 567 passed, 110 skipped, 0 failed |
+| Full pytest suite | 596 passed, 110 skipped, 0 failed |
 | Hypothesis generated examples | 1,800 passed in the dedicated run |
 | Repeated contract, stress and tuning policy tests | 97 passed |
 | Autotuning policy coverage (lines + branches) | 100% |
@@ -86,6 +86,7 @@ An open-source engineering project for **LLM compression, GPU kernel development
 | Acoustic benchmark smoke sweep | 6 synthetic workloads measured on CPU |
 | Speech dataset preparation | 27 tests passed; 91% line/branch coverage |
 | Acoustic reference classifier | 46 tests passed; 100% line/branch coverage |
+| Frozen speech encoders | 29 tests passed; encoder 86%, comparison 94% line/branch coverage |
 | Acoustic front end (phase 4.1+) | 66 tests passed; 97% line/branch coverage |
 | Ruff, scoped strict Mypy (recorded CI scope), pip check | Passed |
 
@@ -201,7 +202,7 @@ Phase 4.2 adds [local speech dataset preparation](docs/SPEECH_DATASET_PHASE42.md
 exact duplicate-waveform rejection and audited manifest metadata. The
 implementation passed CI #347; no real corpus is bundled or evaluated.
 Phase 4.3 introduces a local acoustic classification baseline (CI #347 passed, merged PR #25).
-Phase 4.4a introduces [offline frozen speech encoder comparison](docs/FROZEN_SPEECH_PHASE44.md) (pending CI): WavLM, HuBERT and wav2vec 2.0 families, temporal statistics pooling and acoustic fusion, with train-only scaling and validation-only selection.
+Phase 4.4a introduces [offline frozen speech encoder comparison](docs/FROZEN_SPEECH_PHASE44.md) (CI #357 passed, merged PR #26): WavLM, HuBERT and wav2vec 2.0 families, temporal statistics pooling and acoustic fusion, with train-only scaling and validation-only selection.
 See the [accuracy-first roadmap](docs/ACCURACY_FIRST_ROADMAP.md) for
 validation-only model selection, pretrained speech candidates, held-out
 and cross-corpus evaluation, fusion and quality-constrained optimization.
@@ -273,3 +274,5 @@ For a valid prediction, the API returns e.g. `{"sentiment":"positive","raw_outpu
 ## Responsible publication
 
 This implementation is motivated by a prior DistilBERT / LLaMA API sentiment prototype. **The original notebook, its third-party pretrained artifacts, and its API credentials are not published here.** Do not commit API keys, model checkpoints, IMDb dataset copies, or private files. Models and datasets retain their respective upstream licences. The MIT licence applies only to the original code in this repository.
+
+[Phase 4.4b: official speech corpus import](docs/REAL_SPEECH_CORPORA_PHASE44B.md) adds local RAVDESS and CREMA-D metadata preparation with license acknowledgement and completeness checks; pending CI. No real-corpus accuracy has been measured.
