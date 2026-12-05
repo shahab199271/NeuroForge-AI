@@ -217,6 +217,12 @@ def test_ravdess_full_synthetic_audio_cli(tmp_path, monkeypatch, capsys):
     assert {key: val['utterances'] for key, val in report['counts'].items()} == {
         'train': 960, 'validation': 240, 'test': 240}
     assert all(not c['missing_labels'] for c in report['counts'].values())
+    assert report['split_policy'] == 'ravdess-actor-parity-stratified-sha256-16-4-4-v1'
+    for split, count in [('train', 8), ('validation', 2), ('test', 2)]:
+        assert report['counts'][split]['actor_id_strata'] == {'odd': count, 'even': count}
+        speakers = {r['speaker_id'] for r in report['records'] if r['split'] == split}
+        assert len(speakers) == 2 * count
+        assert sum(int(actor[-2:]) % 2 for actor in speakers) == count
     assert 'Audited 1440' in capsys.readouterr().out
 
 
@@ -254,3 +260,29 @@ def test_invalid_metadata_boundaries():
     for name in ('a001_IEO_ANG_XX.wav', '1001_IEO_ANG_XX.WAV'):
         with pytest.raises(ValueError):
             crema_record(name)
+
+
+@pytest.mark.parametrize('seed', [0, 42, 99, 2**63 - 1])
+def test_balanced_ravdess_split_invariants(seed):
+    from neuroforge.corpus_import import _balanced_ravdess_records
+    from neuroforge.speech_dataset import assign_splits
+
+    records = [ravdess_record(f'Actor_{i:02d}/03-01-03-01-01-01-{i:02d}.wav')
+               for i in range(1, 25)]
+    actual = _balanced_ravdess_records(records, seed)
+    reverse = _balanced_ravdess_records(list(reversed(records)), seed)
+    expected = {r.speaker_id: r.split for r in actual}
+    assert expected == {r.speaker_id: r.split for r in reverse}
+    assert assign_splits(actual, seed) == expected
+    for split, count in [('train', 8), ('validation', 2), ('test', 2)]:
+        ids = [int(actor[-2:]) for actor, part in expected.items() if part == split]
+        assert len(ids) == 2 * count
+        assert sum(i % 2 for i in ids) == count
+
+
+@pytest.mark.parametrize('seed', [True, -1, 2**63, 1.5])
+def test_balanced_ravdess_rejects_bad_seed(seed):
+    from neuroforge.corpus_import import _balanced_ravdess_records
+
+    with pytest.raises(ValueError, match='nonnegative signed'):
+        _balanced_ravdess_records([], seed)

@@ -189,3 +189,34 @@ def test_pitch_range_boundaries(rate, frequency):
     assert result['summary']['voiced_frame_fraction'] == 1
     assert result['summary']['median_pitch_hz'] == pytest.approx(frequency, rel=0.003)
     assert all(60 <= frame['pitch_hz'] <= 400 for frame in result['frames'])
+
+
+@pytest.mark.parametrize('fault', ['source', 'existing', 'dangling', 'hardlink', 'suffix'])
+def test_cli_preserves_input_and_existing_files(tmp_path, monkeypatch, fault):
+    from neuroforge.acoustic_features import main
+
+    source = tmp_path / 'signal.wav'
+    _write_wav(source, bytes(640 * 2))
+    original = source.read_bytes()
+    target = tmp_path / 'report.json'
+    if fault == 'source':
+        target = source
+    elif fault == 'existing':
+        target.write_text('preserve', encoding='utf-8')
+    elif fault == 'dangling':
+        target.symlink_to(tmp_path / 'missing')
+    elif fault == 'hardlink':
+        target.hardlink_to(source)
+    else:
+        target = tmp_path / 'report.txt'
+    monkeypatch.setattr('sys.argv', ['acoustic_features', str(source), '--output-json', str(target)])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert source.read_bytes() == original
+    if fault == 'existing':
+        assert target.read_text(encoding='utf-8') == 'preserve'
+    elif fault == 'hardlink':
+        assert target.read_bytes() == original
+    elif fault == 'dangling':
+        assert target.is_symlink() and not target.exists()

@@ -183,11 +183,14 @@ def main() -> None:
     parser.add_argument('input_wav', type=Path)
     parser.add_argument('--output-json', type=Path, required=True)
     args = parser.parse_args()
+    output = args.output_json
+    if output.suffix.lower() != '.json' or output.exists() or output.is_symlink():
+        parser.error('Choose a new .json output file')
     samples, rate = read_pcm16(args.input_wav)
     report = extract_features(samples, rate)
     args.output_json.parent.mkdir(parents=True, exist_ok=True)
-    args.output_json.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n',
-                                encoding='utf-8')
+    with output.open('x', encoding='utf-8') as target:
+        target.write(json.dumps(report, indent=2, allow_nan=False) + '\n')
     print(f"Extracted {len(report['frames'])} acoustic frames")
 
 

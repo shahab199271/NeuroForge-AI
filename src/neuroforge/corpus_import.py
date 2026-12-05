@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
@@ -103,6 +104,26 @@ def scan_corpus(root, corpus, *, expected_count=None):
     return rows
 
 
+def _balanced_ravdess_records(records, seed):
+    """Fixed 8/2/2 actor allocation within each official actor-ID stratum.
+
+    RAVDESS documents odd actor IDs as male and even IDs as female.
+    This is release metadata, not an inference from the audio. The caller
+    has already validated the complete 24-actor inventory.
+    """
+    if type(seed) is not int or not 0 <= seed < 2**63:
+        raise ValueError('Seed must be a nonnegative signed 64-bit integer')
+    assignment = {}
+    for parity in (0, 1):
+        ids = [f'ravdess:{i:02d}' for i in range(1, 25) if i % 2 == parity]
+        ranked = sorted(ids, key=lambda actor: (
+            hashlib.sha256(f'{seed}:{actor}'.encode('utf-8')).digest(), actor))
+        for index, actor in enumerate(ranked):
+            assignment[actor] = ('train' if index < 8 else
+                                 'validation' if index < 10 else 'test')
+    return [replace(record, split=assignment[record.speaker_id]) for record in records]
+
+
 def import_corpus(root, corpus, *, source_version, license_acknowledged, seed=42,
                   expected_count=None, archive=None):
     if license_acknowledged is not True:
@@ -113,7 +134,16 @@ def import_corpus(root, corpus, *, source_version, license_acknowledged, seed=42
         raise ValueError('Published archive checksum is only defined for RAVDESS')
     archive_sha = verify_ravdess_archive(archive) if archive is not None else None
     records = scan_corpus(root, corpus, expected_count=expected_count)
+    if corpus == 'ravdess':
+        records = _balanced_ravdess_records(records, seed)
     report = prepare_manifest(records, root, seed)
+    if corpus == 'ravdess':
+        report['split_policy'] = 'ravdess-actor-parity-stratified-sha256-16-4-4-v1'
+        for split, counts in report['counts'].items():
+            actors = {r.speaker_id for r in records if r.split == split}
+            counts['actor_id_strata'] = dict(sorted(Counter(
+                'odd' if int(actor.rsplit(':', 1)[1]) % 2 else 'even'
+                for actor in actors).items()))
     expected_labels = set(RAVDESS) if corpus == 'ravdess' else set(CREMA.values())
     if set(report['labels']) != expected_labels:
         raise ValueError('Corpus is missing expected emotion classes')
