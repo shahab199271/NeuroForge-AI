@@ -28,7 +28,7 @@ All reporting sources inspected for measurement scope, roofline units, seed hand
 
 ## Remaining gates
 
-- Inspect the remaining 16 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
+- Inspect the remaining 13 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
 - Resolve confirmed defects with targeted tests, refresh recorded CI snapshot, then require successful CI on the latest PR head before merge.
 - Continue with real speech experiments according to `ACCURACY_FIRST_ROADMAP.md` only after review closure. Keep validation evidence centralized in `VALIDATION_REPORT.md`.
 
@@ -39,3 +39,7 @@ Reviewed seven additional LLM test files: `test_core.py`, `test_training.py`, `t
 ## Checkpoint 2026-12-06 (CI #409 passed)
 
 Reviewed `test_acoustic_features.py`, `test_acoustic_benchmark.py`, and `test_speech_dataset.py` (14/30 cumulative). Checked analytical sine and silence references, scalar spectral comparisons, frame boundaries, deterministic workloads, timing units, speaker-disjoint splitting, duplicate waveform detection, anti-aliasing, integrity hashes and output preservation. No confirmed defect requiring a source change in these three suites. Existing tests use synthetic fixtures; they do not establish real-corpus accuracy. CI #409 passed on the preceding API fix head `46437a8`. Remaining 16 test modules and follow-up candidates still require review before merge.
+
+## Checkpoint 2026-12-06 (CI #411 passed)
+
+Reviewed `test_corpus_import.py`, `test_acoustic_baseline.py`, and `test_frozen_speech.py` (17/30 cumulative). Checked synthetic corpus inventories, provenance and checksum enforcement, actor-disjoint allocation, independent multiclass metric oracle, training-only scaling, validation tie-breaking, held-out audio exclusion, local checkpoint integrity, convolution geometry, pooling against NumPy, precision restoration and malformed encoder outputs. No confirmed source defect requiring a change in these suites. The emotion mapping tests derive expected labels from production constants; an independent literal mapping oracle would strengthen them. Tiny randomly initialized encoders and synthetic audio are not pretrained-model accuracy evidence. CI #411 passed on `dd862ab`; 13 test modules remain.
