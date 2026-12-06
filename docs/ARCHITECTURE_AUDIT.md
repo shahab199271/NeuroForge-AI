@@ -28,7 +28,7 @@ All reporting sources inspected for measurement scope, roofline units, seed hand
 
 ## Remaining gates
 
-- Inspect the remaining 3 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
+- Static inspection of all 30 test modules in `PROJECT_MAP.md` is complete; follow-up candidates still require disposition.
 - Resolve confirmed defects with targeted tests, refresh recorded CI snapshot, then require successful CI on the latest PR head before merge.
 - Continue with real speech experiments according to `ACCURACY_FIRST_ROADMAP.md` only after review closure. Keep validation evidence centralized in `VALIDATION_REPORT.md`.
 
@@ -55,3 +55,7 @@ Reviewed `test_int4.py`, `test_int4_gemm.py`, and `test_mixed_precision.py` (24/
 ## Checkpoint 2026-12-06 (CI #417 passed)
 
 Reviewed `test_int4_autotune.py`, `test_error_analysis.py`, and `test_kernel_properties.py` (27/30 cumulative). Checked synthetic timing rejection, stable candidate selection, confirmation and concurrent cache isolation; literal error metrics, extreme binary64 ratios, storage accounting and deterministic sweep output; bounded deterministic Hypothesis cases with independent NumPy packed-byte decoding, FP64 GEMM and BF16 bit-rounding references. No confirmed source defect requiring a change in these suites. The CUDA diagnostic uses unseeded random operands; synthetic timings do not establish device performance. CI #417 passed on `0d18f1f`; remaining suites are `test_kernel_hardening.py`, `test_gpu_acceptance.py`, and `test_quantized_benchmark.py`. Follow-up candidates remain open. No new hardware execution performed.
+
+## Checkpoint 2026-12-06 (CI #419 passed)
+
+Reviewed `test_kernel_hardening.py`, `test_gpu_acceptance.py`, and `test_quantized_benchmark.py` (30/30 cumulative). Checked invalid dtype/shape/scale/padding contracts, seeded metamorphic sign and permutation checks, FP64 GEMM references, explicit opt-in GPU acceptance prerequisites, tuning cache reuse, latency percentile oracle, encoded/resident byte accounting, precision-state restoration and no silent CPU fallback. No confirmed source defect requiring a change in these three suites from static inspection. Some GEMM references share production unpack/dequantization; GPU operator comparisons share the torch implementation, so they are not fully independent. GPU acceptance was not executed in this review. [CI #419](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47610180117) passed on `57bdcd5`. All 38 source and 30 test modules have now received static inspection; follow-up candidates, documentation evidence and latest-head CI remain merge gates.
