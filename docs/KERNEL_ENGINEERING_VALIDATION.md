@@ -77,7 +77,6 @@ scoped strict Mypy and pip check passed. SciPy and Matplotlib produced
 48 matched configuration summaries and the error/storage plot. See the
 [validation artifacts](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46139659756/artifacts/15261422030).
 PR 12 merged at `5172cafc80d64d7fd908124235844f87a16a924d`.
-Actual GPU acceptance and Compute Sanitizer execution remain pending.
 [CI 220](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46142801433)
 verified 310 passing tests, 100 skips, 4 warnings, 86.30% CPU-facing coverage
 and 58.78% whole-kernel coverage after the relative L2 correction.
@@ -105,11 +104,8 @@ python -m neuroforge.quantization_report outputs/quantization_errors.json
 
 Run strict GPU acceptance as described in the GPU validation protocol.
 
-GPU JIT execution, CUDA memory safety, and performance remain unverified.
-The [GPU validation protocol](GPU_VALIDATION.md) documents the proposed
-Compute Sanitizer and CUDA tests. Nsight profiling and quantitative GPU
-benchmarks are separate tasks, not claimed results or installed project
-dependencies. No CUDA C++ implementation is claimed.
+The [hardware protocol](GPU_VALIDATION.md) defines CUDA tests, Compute
+Sanitizer and the measurement procedure.
 
 ## Phase 3.7 policy validation
 
@@ -127,5 +123,6 @@ passed, CPU-facing coverage 88.93%, whole-package coverage 60.32%, and
 100% tuning-policy coverage. Both scoped Mypy modules passed. All 1,800
 property examples and deterministic report checks passed. See the
 [validation artifacts](https://github.com/shahab199271/NeuroForge-AI/actions/runs/46179349771/artifacts/15277355629).
-The results were reviewed on 2026-11-29. GPU acceptance is not established
-by these CPU results.
+The historical results were reviewed on 2026-11-29.
+
+[Current validation evidence](VALIDATION_REPORT.md).

@@ -2,13 +2,14 @@
 # Maintainer: Shahab Baloochi
 
 """Distillation tests run entirely offline with tiny random models; no GPU required."""
+import sys
 from types import SimpleNamespace
 
 import pytest
 import torch
 from torch import nn
 
-from neuroforge.distillation import DistillationModule, distillation_loss
+from neuroforge.distillation import DistillationModule, distillation_loss, main
 
 
 class TinyLM(nn.Module):
@@ -163,3 +164,30 @@ def test_distillation_ignores_nonfinite_unsupervised_positions():
     teacher[:, 1:] = float('inf')
     actual, _ = distillation_loss(student, teacher, labels)
     torch.testing.assert_close(actual, reference)
+
+
+@pytest.mark.parametrize("flag,value,message", [
+    ("--epochs", "nan", "epochs"),
+    ("--epochs", "inf", "epochs"),
+    ("--learning-rate", "0", "learning rate"),
+    ("--learning-rate", "nan", "learning rate"),
+    ("--learning-rate", "inf", "learning rate"),
+    ("--seed", "-1", "seed"),
+    ("--seed", "4294967296", "seed"),
+    ("--temperature", "nan", "temperature"),
+    ("--temperature", "inf", "temperature"),
+    ("--temperature", "1e-200", "temperature"),
+    ("--temperature", "1e200", "temperature"),
+    ("--alpha", "nan", "alpha"),
+])
+def test_distillation_cli_rejects_invalid_values_before_loading(
+    monkeypatch, capsys, flag, value, message
+):
+    monkeypatch.setattr(sys, "argv", ["distillation", flag, value])
+    # Invalid arguments must fail even when training dependencies are unavailable.
+    for dependency in ("datasets", "peft", "transformers"):
+        monkeypatch.setitem(sys.modules, dependency, None)
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err

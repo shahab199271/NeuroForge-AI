@@ -2,10 +2,10 @@
 
 ## Scope and environment
 
-This is a proposed reproducible starting configuration, not a certified
-compatibility matrix. The existing CI runs Python 3.11 on Ubuntu without
-GPU validation. The following upstream-compatible stack has not yet been
-executed against NeuroForge:
+This protocol defines a controlled hardware experiment. Consult the
+[validation report](VALIDATION_REPORT.md) for the execution record.
+The following historical stack is a candidate environment, not a certified
+compatibility matrix:
 
 | Component | Candidate configuration |
 | --- | --- |
@@ -138,7 +138,6 @@ NEUROFORGE_REQUIRE_GPU=1 compute-sanitizer --tool synccheck --error-exitcode 1 \
 Run these only on a trusted GPU environment with supported sanitizer tooling.
 This acceptance subset supplements rather than replaces the full GPU suite.
 A clean sanitizer run is scoped to executed cases and the selected tool.
-These commands have not been executed on repository hardware yet.
 
 ## Performance protocol
 
@@ -149,8 +148,8 @@ python -m neuroforge.kernel_benchmark --dtype float16
 python -m neuroforge.advanced_benchmark --dtype float16
 ```
 
-Dedicated quantized benchmarks are planned for phase 3.8. For that work,
-compare cached reconstructed floating-point GEMM, unpack/dequantize plus
+The [quantized benchmark framework](GPU_KERNEL_PHASE3_BENCHMARKING.md)
+compares cached reconstructed floating-point GEMM, unpack/dequantize plus
 GEMM, and fused INT4 GEMM. Match activation dtype, output dtype, rounding
 policy and shapes. Separate prefill-like and decode-like M; include odd K,
 partial groups and multiple group sizes. Report cold compilation separately
@@ -177,5 +176,5 @@ kernel speedup to model serving without end-to-end measurement.
 | Numerical errors and tolerances | Pending |
 | Latency samples and memory peaks | Pending |
 
-A GPU validation run is complete only for the recorded configuration and
-executed cases. The current repository does not yet have such a run.
+A hardware validation run is complete only for the recorded configuration
+and executed cases. Publish the evidence in the consolidated report.

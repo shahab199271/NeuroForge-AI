@@ -2,7 +2,7 @@
 
 Maintainer: Shahab Baloochi.
 
-Baseline evidence: [CI 375](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47359161163) passed 660 tests, 110 skipped and 4 warnings on 2026-12-04. PR 27 merged at ffa0257ab06fcb1221500a7b47c3398cccc1ecd1 with the same tested tree. All changes below require their own CI.
+Baseline evidence: [CI 375](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47359161163) passed 660 tests, 110 skipped and 4 warnings on 2026-12-04. PR 27 merged at ffa0257ab06fcb1221500a7b47c3398cccc1ecd1 with the same tested tree. The changes below passed [CI #381](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47515006483) and were merged in PR 28.
 
 ## Step 1: fix the split before collecting model scores
 
@@ -12,7 +12,7 @@ The acoustic CLI now creates a new JSON file exclusively; it rejects existing fi
 
 ## Step 2: stable RMS normalization
 
-For a finite row x, choose s = max(max(abs(x)), sqrt(epsilon)), compute z = x/s and normalize z by sqrt(mean(z²) + (sqrt(epsilon)/s)²). This avoids squaring large original FP32 values. Detach the scaling factor in the PyTorch implementation because it cancels algebraically. The epsilon square root must be a positive normal finite FP32 number. Preserve the rounded-input residual sum contract. True output or residual overflow is not eliminated. Apply the same scaled formulation to the Triton kernels; actual CUDA compilation, correctness and performance still require hardware acceptance. CPU tests compare output and gradients against FP64.
+For a finite row x, choose s = max(max(abs(x)), sqrt(epsilon)), compute z = x/s and normalize z by sqrt(mean(z²) + (sqrt(epsilon)/s)²). This avoids squaring large original FP32 values. Detach the scaling factor in the PyTorch implementation because it cancels algebraically. The epsilon square root must be a positive normal finite FP32 number. Preserve the rounded-input residual sum contract. True output or residual overflow is not eliminated. Apply the same scaled formulation to the Triton kernels. CPU tests compare output and gradients against FP64.
 
 ## Step 3: distillation input and numerical checks
 
@@ -20,9 +20,9 @@ Reject nonfinite or unrepresentable temperature, invalid alpha, malformed logits
 
 ## Remaining stages before accuracy or acceleration claims
 
-- Unified training/inference prompt truncation and pinned model/data/dependency revisions.
+- Shared training/inference prompt processing; pin model/data/dependency revisions.
 - Checkpoint and frozen experiment protocol, convergence diagnostics, near-duplicate screening, real corpus import and validation-only model comparison.
 - Advanced pooling, fine-tuning, multi-seed speaker-grouped evaluation, calibration and cross-corpus tests.
-- Real GPU acceptance and Compute Sanitizer, measured optimization only after a validated full-precision model.
+- Measured optimization after a validated full-precision model, following the [hardware protocol](GPU_VALIDATION.md).
 
-No real corpus or pretrained model accuracy, hardware speedup or security certification is asserted.
+[Current validation evidence](VALIDATION_REPORT.md).

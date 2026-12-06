@@ -34,14 +34,11 @@ an effective group-width limit of 8192 for quantization reductions. Wider groups
 fall back to PyTorch in auto mode. Tiled dequantization has no reduction-width
 limit. Explicit Triton dispatch raises if unsupported.
 Public validation synchronizes CUDA; these are checked inference-only APIs,
-not measured hot-path operations. No packed INT4 or quantized GEMM yet.
+not kernel-only hot-path operations.
 
 ```bash
 pytest -q -rs tests/test_group_quantization.py
 ruff check src tests
 ```
 
-CPU kernel tests using local phase 1–3.1 archives plus these files: 97 passed,
-45 skipped (GPU unavailable). This does not certify the full current main branch,
-Triton compilation, GPU correctness, latency or model accuracy. GPU tests are
-included for later execution. No measured memory or speed improvement is claimed.
+[Current validation evidence](VALIDATION_REPORT.md).

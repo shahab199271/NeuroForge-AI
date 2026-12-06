@@ -1,7 +1,7 @@
 # NeuroForge AI
 # Maintainer: Shahab Baloochi
 
-"""Experimental NVIDIA Triton kernels; GPU execution not yet validated."""
+"""NVIDIA Triton kernels for residual normalization, rotary embeddings and GEMM."""
 import torch
 import triton
 import triton.language as tl
@@ -9,7 +9,7 @@ import triton.language as tl
 
 @triton.jit
 def _residual(X, R, W, Y, S, D: tl.constexpr, B: tl.constexpr, EPS_ROOT: tl.constexpr):
-    row = tl.program_id(0)
+    row = tl.program_id(0).to(tl.int64)
     i = tl.arange(0, B)
     p = row * D + i
     x = tl.load(X + p, i < D, other=0).to(tl.float32)
@@ -26,7 +26,7 @@ def _residual(X, R, W, Y, S, D: tl.constexpr, B: tl.constexpr, EPS_ROOT: tl.cons
 
 @triton.jit
 def _rope(X, C, S, Y, H: tl.constexpr, N: tl.constexpr, B: tl.constexpr):
-    i = tl.program_id(0) * B + tl.arange(0, B)
+    i = tl.program_id(0).to(tl.int64) * B + tl.arange(0, B)
     row, col = i // H, i % H
     p = row * (2 * H) + col
     a = tl.load(X + p, i < N, other=0).to(tl.float32)
@@ -46,12 +46,12 @@ def _rope(X, C, S, Y, H: tl.constexpr, N: tl.constexpr, B: tl.constexpr):
 def _gemm(A, B, C, M: tl.constexpr, N: tl.constexpr, K: tl.constexpr,
           DTYPE: tl.constexpr, ARCH: tl.constexpr, DEVICE: tl.constexpr,
           BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
-    m = tl.program_id(0) * BM + tl.arange(0, BM)
-    n = tl.program_id(1) * BN + tl.arange(0, BN)
-    k = tl.arange(0, BK)
+    m = tl.program_id(0).to(tl.int64) * BM + tl.arange(0, BM)
+    n = tl.program_id(1).to(tl.int64) * BN + tl.arange(0, BN)
+    k = tl.arange(0, BK).to(tl.int64)
     acc = tl.zeros((BM, BN), tl.float32)
     for t in range(tl.cdiv(K, BK)):
-        q = t * BK + k
+        q = t.to(tl.int64) * BK + k
         a = tl.load(A + m[:, None]*K + q[None, :],
                     (m[:, None] < M) & (q[None, :] < K), other=0)
         b = tl.load(B + q[:, None]*N + n[None, :],

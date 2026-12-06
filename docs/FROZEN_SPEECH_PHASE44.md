@@ -64,10 +64,8 @@ With three distinct compatible snapshots this evaluates 13 representation
 candidates (one acoustic plus four per encoder). Use explicit `--device
 cuda` on a suitable GPU; lack of CUDA is an error. CPU smoke tests use
 tiny randomly initialized local exports of the three real architecture
-classes, not downloaded pretrained weights or real speech. Timing,
-memory limits and GPU correctness for full-size checkpoints remain
-unmeasured; singleton inference is a correctness-first reference and is
-not claimed to be a high-throughput implementation.
+classes, not downloaded pretrained weights or real speech. Singleton inference is a correctness-first reference; use the consolidated
+validation report for experiment evidence.
 
 ## Next phases
 
@@ -79,3 +77,5 @@ Pretrained architecture choice must follow real validation evidence.
 Freeze model family, hyperparameters and held-out protocol before final
 test evaluation. Keep deployment optimization (mixed precision,
 quantization, custom kernels) downstream of the best validated model.
+
+[Current validation evidence](VALIDATION_REPORT.md).

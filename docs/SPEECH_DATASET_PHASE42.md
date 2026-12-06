@@ -77,5 +77,7 @@ anti-aliasing, resampling length, split determinism, leakage rejection,
 path constraints and JSON serialization. They do not measure performance
 on natural speech. Real dataset acquisition, speaker/label verification,
 distribution review and corpus-specific evaluation remain required.
-GPU kernel validation remains an independent task. No trained speech
-emotion classifier or speech recognition accuracy is claimed.
+See [acoustic classification and encoder research](ACCURACY_FIRST_ROADMAP.md)
+for downstream evaluation.
+
+[Current validation evidence](VALIDATION_REPORT.md).

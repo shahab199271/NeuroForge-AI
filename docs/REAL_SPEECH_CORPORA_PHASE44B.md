@@ -55,8 +55,8 @@ The importer rejects invalid filenames, repeated utterance IDs, missing
 expected actors, mismatched declared counts and incomplete RAVDESS
 trial inventory. It validates every WAV using the existing audited
 preparation pipeline and requires all observed labels in every split.
-The approximate 70/15/15 speaker split is frozen at seed 42 for the
-first experiment. RAVDESS's 24 actors produce 16 train, 4 validation
+The first experiment uses seed 42 and the documented corpus-specific
+speaker split policy below. RAVDESS's 24 actors produce 16 train, 4 validation
 and 4 test actors (960/240/240 expected clips if the official inventory
 is complete). CREMA-D counts are caller-declared and must be checked
 against the acquired release; the importer does not independently
@@ -97,13 +97,14 @@ python -m neuroforge.acoustic_baseline outputs/ravdess-prepared.json \
 
 This revision adds the import and experimental protocol, not execution
 on the actual datasets. Automated tests use invented filenames and
-synthetic PCM, including a complete RAVDESS filename inventory. No
-speech emotion accuracy, encoder speedup or GPU result is claimed.
+synthetic PCM, including a complete RAVDESS filename inventory. Real-corpus evaluation evidence belongs in the consolidated validation register.
 
 ## Coverage hardening
 
-CI 366 passed 630 tests, with 34 corpus tests (73%), 29 frozen speech tests (encoder 86%, comparison 94%). The follow-up exercises actual synthetic PCM corpus inventories, CLI protection, missing actors and labels, local weight corruption, malformed encoder outputs, duplicate snapshots, and selection/precision restoration failure paths. Each of the three modules must independently meet an unrounded 96% combined statement and branch coverage gate. New results require separate CI confirmation. These are engineering checks, not real speech recognition metrics.
+CI 366 passed 630 tests, with 34 corpus tests (73%), 29 frozen speech tests (encoder 86%, comparison 94%). The follow-up exercises actual synthetic PCM corpus inventories, CLI protection, missing actors and labels, local weight corruption, malformed encoder outputs, duplicate snapshots, and selection/precision restoration failure paths. Each of the three modules must independently meet an unrounded 96% combined statement and branch coverage gate. The follow-up passed CI #375 and was merged in PR 27. These are engineering checks, not real speech recognition metrics.
 
 ## Revised RAVDESS split policy (Phase 4.4b+)
 
 Before any real-corpus training, stratify actors by the published odd/even actor-ID metadata, using seeded SHA-256 ranking independently within each stratum. Each stratum contributes 8 train, 2 validation and 2 test actors, with no overlap. The original seed-42 unstratified split is superseded; regenerate a new manifest before training and never select the seed based on evaluation scores. The general CREMA-D speaker-hash allocation is unchanged. See [scientific hardening](SCIENTIFIC_HARDENING_PHASE44B.md).
+
+[Current validation evidence](VALIDATION_REPORT.md).

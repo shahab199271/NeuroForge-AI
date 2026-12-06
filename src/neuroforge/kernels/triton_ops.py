@@ -9,7 +9,7 @@ import triton.language as tl
 
 @triton.jit
 def _rms(X, W, Y, N: tl.constexpr, B: tl.constexpr, EPS_ROOT: tl.constexpr):
-    row = tl.program_id(0)
+    row = tl.program_id(0).to(tl.int64)
     i = tl.arange(0, B)
     x = tl.load(X + row * N + i, i < N, other=0).to(tl.float32)
     w = tl.load(W + i, i < N, other=0).to(tl.float32)
@@ -22,7 +22,7 @@ def _rms(X, W, Y, N: tl.constexpr, B: tl.constexpr, EPS_ROOT: tl.constexpr):
 
 @triton.jit
 def _soft(X, Y, N: tl.constexpr, B: tl.constexpr):
-    row = tl.program_id(0)
+    row = tl.program_id(0).to(tl.int64)
     i = tl.arange(0, B)
     x = tl.load(X + row * N + i, i < N, other=-float("inf")).to(tl.float32)
     e = tl.exp(x - tl.max(x, 0))
@@ -31,7 +31,7 @@ def _soft(X, Y, N: tl.constexpr, B: tl.constexpr):
 
 @triton.jit
 def _swi(G, U, Y, N: tl.constexpr, B: tl.constexpr):
-    i = tl.program_id(0) * B + tl.arange(0, B)
+    i = tl.program_id(0).to(tl.int64) * B + tl.arange(0, B)
     g = tl.load(G + i, i < N, other=0).to(tl.float32)
     u = tl.load(U + i, i < N, other=0).to(tl.float32)
     tl.store(Y + i, (g * tl.sigmoid(g)) * u, i < N)

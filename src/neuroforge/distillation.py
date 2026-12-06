@@ -18,7 +18,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from .core import BASE_MODEL
+from .core import BASE_MODEL, DEFAULT_CONTEXT_LENGTH, PROMPT_PROTOCOL
 from .train import build_example
 
 
@@ -75,7 +75,7 @@ def distillation_loss(
 
 
 class DistillationModule(nn.Module):
-    """Pytorch training component; teacher has no trainable gradients."""
+    """PyTorch training component; teacher has no trainable gradients."""
 
     def __init__(self, student: nn.Module, teacher: nn.Module, temperature=2.0, alpha=0.5):
         super().__init__()
@@ -106,20 +106,13 @@ class DistillationModule(nn.Module):
 
 def main():
     """Distill a larger Qwen2.5 teacher into Qwen2.5-0.5B LoRA adapters."""
-    from datasets import load_dataset
-    from peft import LoraConfig, get_peft_model
-    from transformers import (
-        AutoModelForCausalLM, AutoTokenizer, DataCollatorForSeq2Seq,
-        Trainer, TrainingArguments, set_seed,
-    )
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--teacher", default="Qwen/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--student", default=BASE_MODEL)
     parser.add_argument("--output-dir", default="outputs/distilled-student")
     parser.add_argument("--train-samples", type=int, default=1000)
     parser.add_argument("--eval-samples", type=int, default=200)
-    parser.add_argument("--max-length", type=int, default=256)
+    parser.add_argument("--max-length", type=int, default=DEFAULT_CONTEXT_LENGTH)
     parser.add_argument("--epochs", type=float, default=1.0)
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--grad-accum", type=int, default=8)
@@ -130,10 +123,26 @@ def main():
     args = parser.parse_args()
     if args.train_samples < 1 or args.eval_samples < 1 or args.max_length < 32:
         parser.error("samples must be positive and max-length >= 32")
-    if args.epochs <= 0 or args.batch_size < 1 or args.grad_accum < 1:
-        parser.error("epochs, batch size and gradient accumulation must be positive")
-    if not 0 <= args.alpha <= 1 or args.temperature <= 0:
-        parser.error("alpha in [0,1] and positive temperature required")
+    if args.batch_size < 1 or args.grad_accum < 1:
+        parser.error("batch size and gradient accumulation must be positive")
+    if not math.isfinite(args.epochs) or args.epochs <= 0:
+        parser.error("epochs must be finite and positive")
+    if not math.isfinite(args.learning_rate) or args.learning_rate <= 0:
+        parser.error("learning rate must be finite and positive")
+    if not 0 <= args.seed < 2**32:
+        parser.error("seed must be in the NumPy uint32 range")
+    limits = torch.finfo(torch.float32)
+    if not 0 <= args.alpha <= 1:
+        parser.error("alpha must be in [0, 1]")
+    if not math.sqrt(limits.tiny) <= args.temperature <= math.sqrt(limits.max):
+        parser.error("temperature must have a finite normal FP32 square")
+
+    from datasets import load_dataset
+    from peft import LoraConfig, get_peft_model
+    from transformers import (
+        AutoModelForCausalLM, AutoTokenizer, DataCollatorForSeq2Seq,
+        Trainer, TrainingArguments, set_seed,
+    )
 
     set_seed(args.seed)
     tokenizer = AutoTokenizer.from_pretrained(args.student)
@@ -206,7 +215,7 @@ def main():
 
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "distillation_config.json").write_text(json.dumps(vars(args), indent=2))
+    (out / "distillation_config.json").write_text(json.dumps({**vars(args), "prompt_protocol": PROMPT_PROTOCOL}, indent=2))
     trainer = KDTrainer(
         model=module,
         args=TrainingArguments(

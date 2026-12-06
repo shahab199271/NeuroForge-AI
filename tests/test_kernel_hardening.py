@@ -2,7 +2,9 @@
 # Maintainer: Shahab Baloochi
 
 """CPU contract, metamorphic and bounded stress tests for the kernel lab."""
+import ast
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -178,3 +180,24 @@ def test_fp64_metric_overflow_contract():
     r = torch.tensor([1e-300], dtype=torch.float64)
     with pytest.raises(ValueError, match='Relative'):
         error_metrics(r, torch.tensor([1e300], dtype=torch.float64))
+
+
+@pytest.mark.parametrize("filename,count", [
+    ("triton_ops.py", 3),
+    ("advanced_triton.py", 4),
+    ("quantization_triton.py", 2),
+])
+def test_triton_program_ids_widen_before_offset_arithmetic(filename, count):
+    """Static regression guard; no accelerator or large allocation needed."""
+    path = Path(__file__).resolve().parents[1] / "src/neuroforge/kernels" / filename
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    ids = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+           and ast.unparse(node.func) == "tl.program_id"]
+    assert len(ids) == count
+    for node in ids:
+        conversion = parents[node]
+        assert isinstance(conversion, ast.Attribute) and conversion.attr == "to"
+        call = parents[conversion]
+        assert isinstance(call, ast.Call) and len(call.args) == 1
+        assert ast.unparse(call.args[0]) == "tl.int64"
