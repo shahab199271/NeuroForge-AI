@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 from pathlib import Path
 
@@ -40,7 +41,7 @@ def build_example(
     }
 
 
-def main():
+def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default=BASE_MODEL)
     parser.add_argument("--output-dir", default="outputs/qwen-lora")
@@ -53,9 +54,19 @@ def main():
     parser.add_argument("--learning-rate", type=float, default=2e-4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--qlora", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.train_samples < 1 or args.eval_samples < 1:
         parser.error("sample counts must be positive")
+    if args.batch_size < 1 or args.grad_accum < 1:
+        parser.error("batch size and gradient accumulation must be positive")
+    if not math.isfinite(args.epochs) or args.epochs <= 0:
+        parser.error("epochs must be finite and positive")
+    if not math.isfinite(args.learning_rate) or args.learning_rate <= 0:
+        parser.error("learning rate must be finite and positive")
+    if args.max_length < 2:
+        parser.error("max length must be at least two")
+    if not 0 <= args.seed < 2**32:
+        parser.error("seed must be in the NumPy uint32 range")
     if args.qlora and not torch.cuda.is_available():
         parser.error("--qlora requires compatible NVIDIA CUDA")
     set_seed(args.seed)
