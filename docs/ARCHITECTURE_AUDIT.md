@@ -63,3 +63,7 @@ Reviewed `test_kernel_hardening.py`, `test_gpu_acceptance.py`, and `test_quantiz
 ## Checkpoint 2026-12-06 (CI #421 passed on `6e99581`)
 
 Confirmed supervised Training CLI accepts invalid numeric arguments before initialization. Reject nonpositive batch/accumulation, nonfinite or nonpositive epochs and learning rate, context length below two, and seeds outside NumPy's supported range. Added 11 offline regression cases checking rejection before initialization. Tokenizer-specific context fit remains enforced by the shared prompt builder. New CI required; distillation CLI and remaining follow-up candidates still need disposition.
+
+## Checkpoint 2026-12-06 (CI #425 passed on `5b76490`)
+
+Supervised Training CLI fix passed [CI #425](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47642006129). Distillation CLI had analogous gaps for nonfinite epochs, nonpositive or nonfinite learning rate, unsupported seeds and temperatures outside the FP32 loss contract. Validate these before importing training dependencies, with 12 offline regression cases. Source and test maintainer attribution remains Shahab Baloochi. New CI required. Triton indexing, multi-device memory accounting and documentation follow-ups remain open.
