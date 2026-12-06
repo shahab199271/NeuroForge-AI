@@ -28,7 +28,7 @@ All reporting sources inspected for measurement scope, roofline units, seed hand
 
 ## Remaining gates
 
-- Inspect the remaining 13 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
+- Inspect the remaining 9 test modules listed in `PROJECT_MAP.md`; record actual coverage of the review, not just CI success.
 - Resolve confirmed defects with targeted tests, refresh recorded CI snapshot, then require successful CI on the latest PR head before merge.
 - Continue with real speech experiments according to `ACCURACY_FIRST_ROADMAP.md` only after review closure. Keep validation evidence centralized in `VALIDATION_REPORT.md`.
 
@@ -43,3 +43,7 @@ Reviewed `test_acoustic_features.py`, `test_acoustic_benchmark.py`, and `test_sp
 ## Checkpoint 2026-12-06 (CI #411 passed)
 
 Reviewed `test_corpus_import.py`, `test_acoustic_baseline.py`, and `test_frozen_speech.py` (17/30 cumulative). Checked synthetic corpus inventories, provenance and checksum enforcement, actor-disjoint allocation, independent multiclass metric oracle, training-only scaling, validation tie-breaking, held-out audio exclusion, local checkpoint integrity, convolution geometry, pooling against NumPy, precision restoration and malformed encoder outputs. No confirmed source defect requiring a change in these suites. The emotion mapping tests derive expected labels from production constants; an independent literal mapping oracle would strengthen them. Tiny randomly initialized encoders and synthetic audio are not pretrained-model accuracy evidence. CI #411 passed on `dd862ab`; 13 test modules remain.
+
+## Checkpoint 2026-12-06 (CI #413 passed)
+
+Reviewed `test_gpu_kernels.py`, `test_advanced_kernels.py`, `test_int8_quantization.py`, and `test_group_quantization.py` (21/30 cumulative). Checked FP64 operator and gradient references, strided inputs, dtype and shape contracts, reduction boundaries, RoPE identities, quantization ties and adjacent floats, reserved codes, reconstruction bounds, group tails and channel axes. No confirmed source defect in these four suites. Randomized quantization comparisons permit one code of deviation and use the production torch backend as a secondary reference; literal tie cases and reconstruction bounds provide independent checks. GPU-specific cases are conditional, not evidence of hardware execution. CI #413 passed on `0b56a02`; nine test modules remain. Follow-up candidates remain open.
