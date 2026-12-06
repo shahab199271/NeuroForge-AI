@@ -9,7 +9,7 @@ import triton.language as tl
 
 @triton.jit
 def _quantize(X, Q, S, D: tl.constexpr, B: tl.constexpr):
-    row = tl.program_id(0)
+    row = tl.program_id(0).to(tl.int64)
     col = tl.arange(0, B)
     offset = row * D + col
     x = tl.load(X + offset, col < D, other=0).to(tl.float32)
@@ -26,7 +26,7 @@ def _quantize(X, Q, S, D: tl.constexpr, B: tl.constexpr):
 
 @triton.jit
 def _dequantize(Q, S, Y, N: tl.constexpr, D: tl.constexpr, B: tl.constexpr):
-    i = tl.program_id(0) * B + tl.arange(0, B)
+    i = tl.program_id(0).to(tl.int64) * B + tl.arange(0, B)
     q = tl.load(Q + i, i < N, other=0).to(tl.float32)
     scale = tl.load(S + i // D, i < N, other=1).to(tl.float32)
     y = tl.minimum(tl.maximum(q * scale, -3.4028234663852886e38), 3.4028234663852886e38)
