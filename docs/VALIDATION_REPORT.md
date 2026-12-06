@@ -7,6 +7,24 @@ documents describe implementation contracts; their dated CI snapshots are
 not current readiness claims. Use this report rather than repeating
 device-specific status throughout the repository.
 
+## Current verified snapshot — 6 December 2026
+
+[CI #442](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47657604976) succeeded on `090aa45602bc43dd140643e73fe66a7d719e399b`; [PR #29](https://github.com/shahab199271/NeuroForge-AI/pull/29) merged as `ddaed99c90bbabfcc2b47d5707bcb714f4657036`.
+
+| Evidence | Result |
+| --- | --- |
+| Full pytest suite | 767 passed, 0 failed, 112 skipped, 4 warnings |
+| CI workflow and coverage gates | Passed |
+| CPU-facing kernel coverage | 89.23% |
+| Whole kernel coverage | 60.73% |
+| Autotuning policy | 100% |
+| Corpus import | 98.91% |
+| Acoustic classifier, frozen encoder and comparison | 100% each |
+| Dedicated stress and tuning tests | 104 passed |
+| Matched diagnostic configurations | 48 |
+
+Static inspection covered 38 source modules and 30 test modules. The latest revision validates training and distillation CLI arguments before model loading, widens Triton address indices before multiplication, and records allocator peaks per model CUDA device rather than implying a simultaneous aggregate peak. Index-width checks are static regression guards; multi-device tests use mocked counters. Neither constitutes new hardware acceptance evidence.
+
 ## Verified baseline — 5 December 2026
 
 - [CI #381](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47515006483) — success.
