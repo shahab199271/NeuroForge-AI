@@ -53,12 +53,34 @@ def hardware_metadata() -> dict:
         "cpu": platform.processor() or platform.machine(),
         "cuda_available": torch.cuda.is_available(),
         "cuda_runtime": torch.version.cuda,
-        "gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None,
+        "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
         "gpu_total_vram_mb": (
             round(torch.cuda.get_device_properties(0).total_memory / 1e6, 2)
             if torch.cuda.is_available() else None
         ),
     }
+
+
+def model_cuda_devices(model) -> list[torch.device]:
+    """Return distinct CUDA devices holding model parameters or buffers."""
+    devices = {tensor.device for tensor in (*model.parameters(), *model.buffers())
+               if tensor.device.type == "cuda"}
+    return sorted(devices, key=lambda device: device.index)
+
+
+def synchronize_devices(devices):
+    for device in devices:
+        torch.cuda.synchronize(device)
+
+
+def gpu_memory_peaks(devices) -> list[dict]:
+    """Per-device allocator peaks; these need not occur simultaneously."""
+    return [
+        {"device": str(device),
+         "peak_allocated_mb": round(torch.cuda.max_memory_allocated(device) / 1e6, 2),
+         "peak_reserved_mb": round(torch.cuda.max_memory_reserved(device) / 1e6, 2)}
+        for device in devices
+    ]
 
 
 def process_rss_mb() -> float | None:
@@ -101,24 +123,22 @@ def main():
         tokenizer, model = load_model(args.adapter, args.model, args.load_in_4bit)
     else:
         tokenizer, model = load_base_model(args.model, args.load_in_4bit)
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
+    devices = model_cuda_devices(model)
+    synchronize_devices(devices)
     cold_load_s = time.perf_counter() - start
 
     def timed(review: str):
-        if torch.cuda.is_available():
-            torch.cuda.synchronize()
+        synchronize_devices(devices)
         started = time.perf_counter()
         label, raw = predict(review, tokenizer, model, max_length=args.max_length)
-        if torch.cuda.is_available():
-            torch.cuda.synchronize()
+        synchronize_devices(devices)
         return 1000 * (time.perf_counter() - started), label, raw
 
     for i in range(args.warmup):
         timed(reviews[i % len(reviews)])
 
-    if torch.cuda.is_available():
-        torch.cuda.reset_peak_memory_stats()
+    for device in devices:
+        torch.cuda.reset_peak_memory_stats(device)
     rss_before = process_rss_mb()
     measurements = []
     invalid = 0
@@ -141,21 +161,15 @@ def main():
         "input_char_lengths": [len(x) for x in reviews[:20]],
         "cold_model_load_seconds": round(cold_load_s, 3),
         "invalid_prediction_rate": round(invalid / args.iterations, 4),
-        "gpu_peak_allocated_mb_post_warmup": (
-            round(torch.cuda.max_memory_allocated() / 1e6, 2)
-            if torch.cuda.is_available() else None
-        ),
-        "gpu_peak_reserved_mb_post_warmup": (
-            round(torch.cuda.max_memory_reserved() / 1e6, 2)
-            if torch.cuda.is_available() else None
-        ),
+        "gpu_memory_peaks_per_device_post_warmup": gpu_memory_peaks(devices),
         "process_rss_before_mb": rss_before,
         "process_rss_after_mb": process_rss_mb(),
         "hardware": hardware_metadata(),
         "latency": latency_summary(measurements),
         "measurement_scope": (
             "Sequential tokenizer + autoregressive generation + decode; "
-            "warm execution, batch=1. Not server concurrency or total VRAM consumption."
+            "warm execution, batch=1. Per-device allocator peaks are not simultaneous "
+            "aggregate peaks or total VRAM consumption. Not server concurrency."
         ),
     }
     result = json.dumps(report, indent=2, default=str)
