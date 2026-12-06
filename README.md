@@ -8,7 +8,7 @@ Maintained by **Shahab Baloochi**
 
 [![Python quality checks](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)](LICENSE)
-[![Development status](https://img.shields.io/badge/Phase-4.4b%2B-2563EB?style=flat-square)](docs/ACCURACY_FIRST_ROADMAP.md)
+[![Development status](https://img.shields.io/badge/Phase-4.4c-2563EB?style=flat-square)](docs/ACCURACY_FIRST_ROADMAP.md)
 
 **Core computing & model engineering**
 
@@ -45,11 +45,11 @@ compression and deployment.
 
 ### Engineering dashboard
 
-Recorded snapshot: **CI #391 · 5 December 2026**
+Recorded snapshot: **CI #442 · 6 December 2026**
 
 | Passing tests | Numerical property examples | CPU-facing kernel coverage | Matched configurations |
 | :---: | :---: | :---: | :---: |
-| **731** | **1,800** | **89.23%** | **48** |
+| **767** | **1,800** | **89.23%** | **48** |
 
 | Acoustic classifier | Frozen speech encoder | Encoder comparison | Corpus importer | Autotuning policy |
 | :---: | :---: | :---: | :---: | :---: |
@@ -57,7 +57,7 @@ Recorded snapshot: **CI #391 · 5 December 2026**
 
 Coverage measures executed statements and branches, not prediction accuracy.
 [Validation report](docs/VALIDATION_REPORT.md) ·
-[CI #391](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47537569588)
+[CI #442](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47657604976)
 
 ## Architecture
 
