@@ -71,3 +71,5 @@ Supervised Training CLI fix passed [CI #425](https://github.com/shahab199271/Neu
 ## Checkpoint 2026-12-06 — merged architecture revision
 
 [CI #442](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47657604976) passed on `090aa456` (767 passed, 112 skipped, four warnings). PR #29 merged as `ddaed99c`. Triton program offsets in the basic, advanced and INT8 modules are widened before multiplication, with static regression checks. Benchmark synchronization and allocator peaks now cover model CUDA devices individually, with an offline mocked-device test. Further independent numerical oracle improvements are non-blocking research follow-ups; no new hardware execution or real-corpus accuracy is claimed. See VALIDATION_REPORT.md for evidence. Maintainer: Shahab Baloochi.
+
+Maintainer attribution audit: all 38 source modules and all 30 test modules listed in PROJECT_MAP.md were individually checked at documentation head `2a21424`; each contains Shahab Baloochi in its header or package metadata. README and pyproject.toml also identify the maintainer. Upstream attribution remains unchanged.
