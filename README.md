@@ -156,6 +156,9 @@ python -m neuroforge.speech_encoder_comparison outputs/ravdess-prepared.json \
 Three compatible local encoder snapshots enable 13 representation candidates.
 Select by validation macro-F1 and unweighted average recall (UAR);
 freeze the protocol before evaluating held-out speakers.
+Keep validation reports, manifest hashes and local encoder snapshot identifiers
+with each experiment. Do not use held-out scores to select representations or
+regularization settings.
 
 ### Local API
 
