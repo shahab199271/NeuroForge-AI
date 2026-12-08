@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from neuroforge import heldout_evaluator as evaluator
+from neuroforge import heldout_evaluation as evaluator
 from neuroforge.experiment_freeze import build_freeze, SELECTION
 from neuroforge.experiment_provenance import canonical_digest
 
