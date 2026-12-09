@@ -25,7 +25,7 @@ def main(argv=None):
     for name in ("freeze", "evaluate"):
         command = commands.add_parser(name)
         command.add_argument("manifest")
-        command.add_argument("validation")
+        command.add_argument("validation", nargs="+", help="One report or three reports for seeds 42, 43, 44")
         command.add_argument("--source-revision", required=True)
         command.add_argument("--output-json", required=True)
         if name == "evaluate":
@@ -35,7 +35,27 @@ def main(argv=None):
             command.add_argument("--model-directory")
             command.add_argument("--device", default="cpu")
     args = parser.parse_args(argv)
-    manifest, report = _read(args.manifest), _read(args.validation)
+    manifest = _read(args.manifest)
+    reports = [_read(path) for path in args.validation]
+    if len(reports) not in (1, 3):
+        parser.error("Provide one or three validation reports")
+    if len(reports) == 3:
+        from .multiseed_selection import build_multiseed_freeze, evaluate_multiseed
+        if args.command == "freeze":
+            record = build_multiseed_freeze(manifest, reports, args.source_revision)
+            _write(args.output_json, record)
+            print(canonical_digest(record))
+        else:
+            if Path(args.output_json).exists():
+                raise FileExistsError(args.output_json)
+            result = evaluate_multiseed(
+                manifest, reports, _read(args.freeze), args.expected_digest,
+                args.source_revision, args.root, model_directory=args.model_directory,
+                device=args.device,
+            )
+            _write(args.output_json, result)
+        return
+    report = reports[0]
     if args.command == "freeze":
         record = build_freeze(manifest, report, args.source_revision)
         _write(args.output_json, record)
