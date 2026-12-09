@@ -15,11 +15,25 @@ Starting revision: `5004fa51239c323ce6c97cb6a954d721a9284487`.
 python -m neuroforge.speech_encoder_comparison outputs/ravdess-manifest.json --root data/ravdess --models checkpoints/wavlm checkpoints/hubert checkpoints/wav2vec2 --seed 42 --output-json outputs/ravdess-validation-42.json
 ```
 
-Use the corresponding CREMA-D manifest and root for the second corpus. Paths are illustrative local inputs, not evidence of acquisition. Repeat with prespecified probe seeds 43 and 44 on the same split; do not treat these as independent speaker samples. The existing comparator ranks by validation macro-F1, UAR, dimension and candidate ID. Define aggregate selection across seeds before inspecting results.
+Use the corresponding CREMA-D manifest and root for the second corpus. Paths are illustrative local inputs, not evidence of acquisition. Repeat with prespecified probe seeds 43 and 44 on the same split; do not treat these as independent speaker samples. The existing comparator ranks by validation macro-F1, UAR, dimension and candidate ID. Aggregate selection is fixed before inspecting results: mean validation macro-F1, then mean UAR, smaller dimension, and candidate ID. The final probe uses seed 42 and that candidate's seed-42 validation-selected C, even if a different candidate won seed 42 individually.
 
 ## Freeze gate
 
 Before any held-out audio is decoded, persist the chosen candidate ID, encoder fingerprint, representation, regularization, training seed, manifest digest, source revision, dependency versions and selection rule. Keep validation reports and their digests. Freeze separately per corpus. Reject changed manifests or encoder snapshots during final evaluation. Do not select or tune using held-out scores.
+
+## Multi-seed command-line workflow
+
+Use the same manifest, encoder snapshots, device and dependency versions for all three comparisons. Keep the clean validation revision and the printed freeze digest independently of the JSON record.
+
+```bash
+for seed in 42 43 44; do
+  python -m neuroforge.speech_encoder_comparison outputs/ravdess-manifest.json --root data/ravdess --models checkpoints/wavlm checkpoints/hubert checkpoints/wav2vec2 --seed "$seed" --output-json "outputs/ravdess-validation-$seed.json"
+done
+python -m neuroforge.freeze_cli freeze outputs/ravdess-manifest.json outputs/ravdess-validation-{42,43,44}.json --source-revision "$VALIDATION_SHA" --output-json outputs/ravdess-multiseed-freeze.json
+python -m neuroforge.freeze_cli evaluate outputs/ravdess-manifest.json outputs/ravdess-validation-{42,43,44}.json --source-revision "$VALIDATION_SHA" --freeze outputs/ravdess-multiseed-freeze.json --expected-digest "$FREEZE_SHA" --root data/ravdess --output-json outputs/ravdess-heldout.json
+```
+
+For an encoder winner, append `--model-directory` with its exact snapshot and `--device` with its original device to the evaluation command. For an acoustic winner omit the model directory. Repeat independently for CREMA-D. Do not execute final evaluation until acquisition, development tuning and freeze gates are satisfied. These commands are illustrative, not executed corpus experiments.
 
 ## Single-seed command-line workflow
 
@@ -44,9 +58,9 @@ multi-seed selection protocol is implemented and frozen.
 - [x] Implement machine-readable freeze record and strict verification with regression tests for tampering and mismatched provenance.
 - [x] Implement single-candidate evaluation and regression tests for invalid digest and train/test-only decoding.
 - [x] Expose single-seed freeze and evaluation CLI.
-- [ ] Complete multi-seed aggregate selection and its integration tests.
+- [x] Implement multi-seed aggregate selection, freeze and CLI integration with regression tests.
 - [ ] Verify real data/model access and licenses; execute development comparisons and record actual evidence.
 - [ ] Freeze and evaluate once per prespecified protocol; report per-class metrics and speaker-grouped uncertainty.
 - [ ] Consider learned pooling, fine-tuning and further fusion on development data before the final freeze; defer compression until the full-precision reference is established.
 
-The existing comparator already includes acoustic-feature concatenation. This is not evidence that fusion improves accuracy. No new runtime tests or empirical experiments were executed in this documentation step.
+The existing comparator already includes acoustic-feature concatenation. This is not evidence that fusion improves accuracy. No real-corpus experiments are asserted here.
