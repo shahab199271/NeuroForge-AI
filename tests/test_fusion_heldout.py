@@ -1,0 +1,38 @@
+import pytest
+import torch
+
+from neuroforge.emotion_fusion import EmotionFusion
+from neuroforge.experiment_provenance import canonical_digest
+from neuroforge.fusion_freeze import freeze_fusion
+from neuroforge.fusion_heldout import evaluate_frozen_embeddings
+
+
+def test_frozen_evaluation_gate():
+    evidence = dict(checkpoint=b"weights", manifest={"id": "fixture"},
+                    validation={"scope": "validation-only fusion embeddings",
+                                "accuracy": .8, "macro_f1": .8, "uar": .8},
+                    config={"seed": 42}, source_revision="a" * 40,
+                    dependencies={"torch": str(torch.__version__)})
+    record = freeze_fusion(**evidence)
+    digest = canonical_digest(record)
+    calls = []
+
+    def load_test(manifest):
+        calls.append(manifest)
+        return (torch.zeros(2, 4), torch.zeros(2, 3),
+                torch.ones(2, 2, dtype=torch.bool), torch.tensor([0, 1]))
+
+    args = dict(evidence=evidence, train_speakers=["a"],
+                validation_speakers=["b"], test_speakers=["c", "c"],
+                load_model=lambda _: EmotionFusion(4, 3, 8, 2),
+                load_test=load_test, classes=2)
+    with pytest.raises(ValueError, match="digest"):
+        evaluate_frozen_embeddings(record, "0" * 64, **args)
+    with pytest.raises(ValueError, match="leakage"):
+        evaluate_frozen_embeddings(record, digest, **dict(args, test_speakers=["a"]))
+    assert not calls
+    result = evaluate_frozen_embeddings(record, digest, **args)
+    assert result["scope"] == "held-out fusion embeddings"
+    assert result["freeze_sha256"] == digest
+    assert result["speakers"] == 1
+    assert len(calls) == 1
