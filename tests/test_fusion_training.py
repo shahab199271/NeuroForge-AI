@@ -1,0 +1,26 @@
+import torch
+
+from neuroforge.emotion_fusion import EmotionFusion
+from neuroforge.fusion_training import predict_fusion, train_fusion_step
+
+
+def test_student_training_and_teacher_preservation():
+    torch.manual_seed(42)
+    student = EmotionFusion(4, 3, 4, 2)
+    teacher = EmotionFusion(4, 3, 8, 2)
+    optimizer = torch.optim.SGD(student.parameters(), lr=0.1)
+    speech, text = torch.randn(4, 4), torch.randn(4, 3)
+    mask = torch.ones(4, 2, dtype=torch.bool)
+    labels = torch.tensor([0, 1, 0, 1])
+    before = [p.detach().clone() for p in student.parameters()]
+    teacher_before = [p.detach().clone() for p in teacher.parameters()]
+    loss = train_fusion_step(student, optimizer, speech, text, mask,
+                             labels, teacher=teacher)
+    assert loss >= 0
+    assert any(not torch.equal(p, old) for p, old in zip(student.parameters(), before))
+    for p, old in zip(teacher.parameters(), teacher_before):
+        torch.testing.assert_close(p, old)
+        assert p.grad is None
+    probabilities = predict_fusion(student, speech, text, mask)
+    torch.testing.assert_close(probabilities.sum(dim=-1), torch.ones(4))
+    assert student.training
