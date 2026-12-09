@@ -50,3 +50,38 @@ def aggregate_selection(manifest, reports, source_revision):
         "selected_candidate": chosen["candidate"], "candidates": candidates,
         "test": None,
     }
+
+
+def build_multiseed_freeze(manifest, reports, source_revision):
+    """Freeze the aggregate winner and its prespecified seed-42 probe."""
+    aggregate = aggregate_selection(manifest, reports, source_revision)
+    report = next(r for r in reports if r["seed"] == SEEDS[0])
+    candidate = next(c for c in report["candidates"]
+                     if c["candidate"] == aggregate["selected_candidate"])
+    # The single-candidate projection is deterministic and is never persisted
+    # without the original report digests and aggregate selection.
+    projection = dict(report, candidates=[candidate],
+                      selected_candidate=candidate["candidate"])
+    probe = build_freeze(manifest, projection, source_revision)
+    return {"schema_version": 1, "aggregate": aggregate, "probe": probe}
+
+
+def evaluate_multiseed(manifest, reports, record, expected_digest,
+                       source_revision, root, **kwargs):
+    """Verify all original reports before delegating to the frozen evaluator."""
+    from .experiment_provenance import verify_digest
+    from .heldout_evaluation import evaluate_frozen
+
+    verify_digest(record, expected_digest)
+    if record != build_multiseed_freeze(manifest, reports, source_revision):
+        raise ValueError("Multi-seed freeze provenance mismatch")
+    report = next(r for r in reports if r["seed"] == SEEDS[0])
+    candidate = next(c for c in report["candidates"]
+                     if c["candidate"] == record["probe"]["candidate"])
+    projection = dict(report, candidates=[candidate],
+                      selected_candidate=candidate["candidate"])
+    result = evaluate_frozen(
+        manifest, projection, record["probe"], canonical_digest(record["probe"]),
+        source_revision, root, **kwargs)
+    return dict(result, freeze_sha256=expected_digest,
+                scope="multi-seed selected candidate held-out evaluation")
