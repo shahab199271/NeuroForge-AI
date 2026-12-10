@@ -39,3 +39,42 @@ def test_invalid_manifest_rejected_before_callbacks():
         evaluate_frozen_corpus(record, canonical_digest(record),
                                evidence=evidence, load_model=forbidden,
                                extract_embeddings=forbidden)
+
+
+@pytest.mark.parametrize("valid", [False, True])
+def test_artifact_gate_before_model_loading(tmp_path, monkeypatch, valid):
+    import hashlib
+    import neuroforge.fusion_corpus_eval as module
+
+    weights = tmp_path / "weights.bin"
+    weights.write_bytes(b"weights")
+    digest = hashlib.sha256(b"weights" if valid else b"other").hexdigest()
+    evidence = dict(checkpoint=b"original", manifest={},
+                    validation={"scope": "validation-only fusion embeddings",
+                                "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
+                    config={"encoders": {"speech": {"artifacts": {
+                        "weights.bin": digest}}}},
+                    source_revision="a" * 40, dependencies={"torch": "test"})
+    record = freeze_fusion(**evidence)
+    monkeypatch.setattr(module, "partition_rows", lambda *args: ())
+    calls = []
+
+    def load_model(checkpoint):
+        calls.append("model")
+        return object()
+
+    class ExtractionReached(Exception):
+        pass
+
+    def extract(rows, encoders, verified):
+        assert verified["speech"]["weights.bin"] == weights.resolve()
+        calls.append("extract")
+        raise ExtractionReached
+
+    error = ExtractionReached if valid else ValueError
+    with pytest.raises(error):
+        evaluate_frozen_corpus(
+            record, canonical_digest(record), evidence=evidence,
+            load_model=load_model, extract_embeddings=extract,
+            artifact_roots={"speech": tmp_path})
+    assert calls == (["model", "extract"] if valid else [])
