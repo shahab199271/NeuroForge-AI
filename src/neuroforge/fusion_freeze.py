@@ -16,11 +16,20 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
     if "test" in validation:
         raise ValueError("Held-out evidence forbidden")
     for metric in ("accuracy", "macro_f1", "uar"):
-        value = validation[metric]
-        if not math.isfinite(value) or not 0 <= value <= 1:
+        value = validation.get(metric)
+        if (type(value) not in (int, float) or not math.isfinite(value)
+                or not 0 <= value <= 1):
             raise ValueError("Invalid validation metric")
     if not config or not dependencies or not manifest:
         raise ValueError("Manifest, configuration and dependencies required")
+    if not all(isinstance(item, dict) for item in (manifest, config, dependencies)):
+        raise ValueError("Expected mapping evidence")
+    if any(not isinstance(name, str) or not name.strip()
+           or not isinstance(version, str) or not version.strip()
+           for name, version in dependencies.items()):
+        raise ValueError("Invalid dependency version evidence")
+    if "seed" in config and (type(config["seed"]) is not int or config["seed"] < 0):
+        raise ValueError("Invalid random seed")
     return {
         "schema_version": 1,
         "scope": "fusion checkpoint freeze",
