@@ -29,3 +29,27 @@ def test_reject_test_evidence():
     data["validation"]["test"] = {}
     with pytest.raises(ValueError, match="Held-out"):
         freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("value", [None, True, "0.8", float("nan"), -0.1, 1.1])
+def test_invalid_metric_rejected(value):
+    data = inputs()
+    data["validation"]["accuracy"] = value
+    with pytest.raises(ValueError, match="Invalid validation metric"):
+        freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("seed", [True, -1, "42", 1.5])
+def test_invalid_seed_rejected(seed):
+    data = inputs()
+    data["config"]["seed"] = seed
+    with pytest.raises(ValueError, match="Invalid random seed"):
+        freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("dependencies", [{"torch": ""}, {"torch": None}, {"": "2.5"}])
+def test_invalid_dependency_evidence_rejected(dependencies):
+    data = inputs()
+    data["dependencies"] = dependencies
+    with pytest.raises(ValueError, match="Invalid dependency"):
+        freeze_fusion(**data)
