@@ -28,7 +28,7 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
            or not isinstance(version, str) or not version.strip()
            for name, version in dependencies.items()):
         raise ValueError("Invalid dependency version evidence")
-    if "seed" in config and (type(config["seed"]) is not int or config["seed"] < 0):
+    if type(config.get("seed")) is not int or config["seed"] < 0:
         raise ValueError("Invalid random seed")
     return {
         "schema_version": 1,
