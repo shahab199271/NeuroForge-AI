@@ -37,3 +37,28 @@ def test_manifest_rejects_leakage_and_duplicates():
         manifest["records"][0]["source_waveform_sha256"])
     with pytest.raises(ValueError, match="duplicate waveform"):
         partition_rows(manifest, "test")
+
+
+@pytest.mark.parametrize("seed", [None, True, -1, "42"])
+def test_manifest_rejects_invalid_seed(seed):
+    manifest = manifest_fixture()
+    manifest["seed"] = seed
+    with pytest.raises(ValueError, match="manifest seed"):
+        partition_rows(manifest, "test")
+
+
+@pytest.mark.parametrize("key", ["speaker_id", "utterance_id", "audio_path",
+                                 "emotion", "split", "source_waveform_sha256",
+                                 "standardized_waveform_sha256"])
+def test_manifest_rejects_missing_record_fields(key):
+    manifest = manifest_fixture()
+    del manifest["records"][0][key]
+    with pytest.raises(ValueError, match="record fields"):
+        partition_rows(manifest, "test")
+
+
+def test_manifest_rejects_boolean_schema():
+    manifest = manifest_fixture()
+    manifest["schema_version"] = True
+    with pytest.raises(ValueError, match="schema"):
+        partition_rows(manifest, "test")
