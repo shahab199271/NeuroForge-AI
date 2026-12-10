@@ -49,7 +49,7 @@ def test_artifact_gate_before_model_loading(tmp_path, monkeypatch, valid):
     weights = tmp_path / "weights.bin"
     weights.write_bytes(b"weights")
     digest = hashlib.sha256(b"weights" if valid else b"other").hexdigest()
-    evidence = dict(checkpoint=b"original", manifest={"schema_version": 1},
+    evidence = dict(checkpoint=b"original", manifest={"schema_version": 1, "records": []},
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
                     config={"encoders": {"speech": {"artifacts": {
@@ -66,7 +66,8 @@ def test_artifact_gate_before_model_loading(tmp_path, monkeypatch, valid):
     class ExtractionReached(Exception):
         pass
 
-    def extract(rows, encoders, verified):
+    def extract(rows, encoders, verified, waveforms):
+        assert waveforms == {}
         assert verified["speech"]["weights.bin"] == weights.resolve()
         calls.append("extract")
         raise ExtractionReached
@@ -76,5 +77,38 @@ def test_artifact_gate_before_model_loading(tmp_path, monkeypatch, valid):
         evaluate_frozen_corpus(
             record, canonical_digest(record), evidence=evidence,
             load_model=load_model, extract_embeddings=extract,
-            artifact_roots={"speech": tmp_path})
+            artifact_roots={"speech": tmp_path}, dataset_root=tmp_path)
     assert calls == (["model", "extract"] if valid else [])
+
+
+def test_changed_audio_rejected_before_model_loading(tmp_path, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+    import neuroforge.fusion_corpus_eval as module
+
+    (tmp_path / "weights.bin").write_bytes(b"weights")
+    row = {"utterance_id": "test-1"}
+    evidence = dict(checkpoint=b"original", manifest={"records": [row]},
+                    validation={"scope": "validation-only fusion embeddings",
+                                "accuracy": .5, "macro_f1": .5, "uar": .5},
+                    config={"encoders": {"speech": {"artifacts": {
+                        "weights.bin": hashlib.sha256(b"weights").hexdigest()}}}},
+                    source_revision="a" * 40, dependencies={"torch": "test"})
+    record = freeze_fusion(**evidence)
+    monkeypatch.setattr(module, "partition_rows",
+                        lambda *args: (SimpleNamespace(utterance_id="test-1"),))
+
+    def reject_audio(metadata, root):
+        assert metadata == row
+        assert root == tmp_path
+        raise ValueError("Source waveform changed")
+
+    def forbidden(*args):
+        pytest.fail("Inference callback invoked before waveform verification")
+
+    monkeypatch.setattr(module, "load_prepared_audio", reject_audio)
+    with pytest.raises(ValueError, match="Source waveform changed"):
+        evaluate_frozen_corpus(
+            record, canonical_digest(record), evidence=evidence,
+            load_model=forbidden, extract_embeddings=forbidden,
+            artifact_roots={"speech": tmp_path}, dataset_root=tmp_path)
