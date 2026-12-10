@@ -3,15 +3,17 @@ from neuroforge.fusion_artifacts import verify_encoder_artifacts
 from neuroforge.fusion_freeze import verify_fusion_freeze
 from neuroforge.fusion_manifest import align_embeddings, partition_rows
 from neuroforge.fusion_validation import evaluate_validation
+from neuroforge.speech_dataset import load_prepared_audio
 
 
 def evaluate_frozen_corpus(record, expected_digest, *, evidence,
-                           load_model, extract_embeddings, artifact_roots=None):
+                           load_model, extract_embeddings, artifact_roots=None,
+                           dataset_root=None):
     """Use trusted local callbacks only after verifying frozen evidence.
 
     The extractor receives ordered test rows and the frozen encoder
-    configuration and verified local artifact paths. It must verify audio
-    before inference.
+    configuration, verified local artifact paths and decoded, verified
+    waveforms keyed by utterance ID. Callbacks remain trusted local code.
     """
     verify_fusion_freeze(record, expected_digest, **evidence)
     manifest = evidence["manifest"]
@@ -28,8 +30,13 @@ def evaluate_frozen_corpus(record, expected_digest, *, evidence,
             raise ValueError("Frozen encoder artifact inventory required")
         verified[name] = verify_encoder_artifacts(
             artifact_roots[name], spec["artifacts"])
+    if dataset_root is None:
+        raise ValueError("Local dataset root required")
+    metadata = {row["utterance_id"]: row for row in manifest["records"]}
+    waveforms = {row.utterance_id: load_prepared_audio(
+        metadata[row.utterance_id], dataset_root) for row in rows}
     model = load_model(evidence["checkpoint"])
-    embeddings = extract_embeddings(rows, encoders, verified)
+    embeddings = extract_embeddings(rows, encoders, verified, waveforms)
     speech, text, masks, labels = align_embeddings(manifest, "test", embeddings)
     report = evaluate_validation(model, speech, text, masks, labels,
                                  classes=len(manifest["labels"]))
