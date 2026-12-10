@@ -49,7 +49,7 @@ def test_artifact_gate_before_model_loading(tmp_path, monkeypatch, valid):
     weights = tmp_path / "weights.bin"
     weights.write_bytes(b"weights")
     digest = hashlib.sha256(b"weights" if valid else b"other").hexdigest()
-    evidence = dict(checkpoint=b"original", manifest={},
+    evidence = dict(checkpoint=b"original", manifest={"schema_version": 1},
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
                     config={"encoders": {"speech": {"artifacts": {
