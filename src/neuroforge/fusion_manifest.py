@@ -10,10 +10,18 @@ def partition_rows(manifest, split):
     """Validate metadata for all partitions before returning ordered rows."""
     if split not in ("train", "validation", "test"):
         raise ValueError("Unknown split")
-    if manifest.get("schema_version") != 1:
+    if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1:
         raise ValueError("Unsupported manifest schema")
-    rows = manifest["records"]
+    if type(manifest.get("seed")) is not int or manifest["seed"] < 0:
+        raise ValueError("Invalid manifest seed")
+    rows = manifest.get("records")
+    if not isinstance(rows, list) or not rows or any(not isinstance(row, dict) for row in rows):
+        raise ValueError("Invalid manifest records")
     keys = ("utterance_id", "speaker_id", "audio_path", "emotion", "split")
+    required = (*keys, "source_waveform_sha256", "standardized_waveform_sha256")
+    if any(any(not isinstance(row.get(key), str) or not row[key].strip()
+               for key in required) for row in rows):
+        raise ValueError("Invalid manifest record fields")
     records = [SpeechRecord(**{key: row[key] for key in keys}) for row in rows]
     if any(record.split is None for record in records):
         raise ValueError("Explicit split required")
@@ -23,7 +31,7 @@ def partition_rows(manifest, split):
         if any(not isinstance(h, str) or not re.fullmatch(r"[0-9a-f]{64}", h)
                for h in hashes) or len(set(hashes)) != len(hashes):
             raise ValueError("Invalid or duplicate waveform hash")
-    labels = manifest["labels"]
+    labels = manifest.get("labels")
     if labels != sorted({r.emotion for r in records}):
         raise ValueError("Invalid class inventory")
     for name in ("train", "validation", "test"):
