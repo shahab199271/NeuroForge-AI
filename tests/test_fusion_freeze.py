@@ -53,3 +53,10 @@ def test_invalid_dependency_evidence_rejected(dependencies):
     data["dependencies"] = dependencies
     with pytest.raises(ValueError, match="Invalid dependency"):
         freeze_fusion(**data)
+
+
+def test_missing_seed_rejected():
+    data = inputs()
+    data["config"] = {"representation": "embedding"}
+    with pytest.raises(ValueError, match="Invalid random seed"):
+        freeze_fusion(**data)
