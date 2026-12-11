@@ -31,7 +31,10 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
         raise ValueError("Invalid dependency version evidence")
     if type(config.get("seed")) is not int or config["seed"] < 0:
         raise ValueError("Invalid random seed")
-    partition_rows(manifest, "validation")
+    rows = partition_rows(manifest, "validation")
+    samples = validation.get("samples")
+    if type(samples) is not int or samples != len(rows):
+        raise ValueError("Validation sample count must match manifest")
     encoders = config.get("encoders")
     if not isinstance(encoders, dict) or not encoders:
         raise ValueError("Frozen encoder configuration required")
