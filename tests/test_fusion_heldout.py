@@ -7,8 +7,21 @@ from neuroforge.fusion_freeze import freeze_fusion
 from neuroforge.fusion_heldout import evaluate_frozen_embeddings
 
 
+
+def manifest_fixture():
+    rows = []
+    for split in ("train", "validation", "test"):
+        for emotion in ("happy", "sad"):
+            i = len(rows)
+            rows.append(dict(utterance_id=str(i), speaker_id=split,
+                             audio_path=f"{i}.wav", emotion=emotion, split=split,
+                             source_waveform_sha256=f"{i:064x}",
+                             standardized_waveform_sha256=f"{i + 10:064x}"))
+    return dict(schema_version=1, seed=42, labels=["happy", "sad"], records=rows)
+
+
 def test_frozen_evaluation_gate():
-    evidence = dict(checkpoint=b"weights", manifest={"id": "fixture"},
+    evidence = dict(checkpoint=b"weights", manifest=manifest_fixture(),
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": .8, "macro_f1": .8, "uar": .8},
                     config={"seed": 42}, source_revision="a" * 40,
