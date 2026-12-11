@@ -6,8 +6,21 @@ from neuroforge.fusion_corpus_eval import evaluate_frozen_corpus
 from neuroforge.fusion_freeze import freeze_fusion
 
 
+
+def manifest_fixture():
+    rows = []
+    for split in ("train", "validation", "test"):
+        for emotion in ("happy", "sad"):
+            i = len(rows)
+            rows.append(dict(utterance_id=str(i), speaker_id=split,
+                             audio_path=f"{i}.wav", emotion=emotion, split=split,
+                             source_waveform_sha256=f"{i:064x}",
+                             standardized_waveform_sha256=f"{i + 10:064x}"))
+    return dict(schema_version=1, seed=42, labels=["happy", "sad"], records=rows)
+
+
 def test_changed_checkpoint_rejected_before_callbacks():
-    evidence = dict(checkpoint=b"original", manifest={"records": []},
+    evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
                     config={"seed": 42, "encoders": {"speech": "local"}},
@@ -25,12 +38,13 @@ def test_changed_checkpoint_rejected_before_callbacks():
 
 
 def test_invalid_manifest_rejected_before_callbacks():
-    evidence = dict(checkpoint=b"original", manifest={"schema_version": 0},
+    evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
                     config={"seed": 42, "encoders": {"speech": "local"}},
                     source_revision="a" * 40, dependencies={"torch": "test"})
     record = freeze_fusion(**evidence)
+    evidence["manifest"]["schema_version"] = 0
 
     def forbidden(*args):
         pytest.fail("Callback invoked before manifest verification")
@@ -49,7 +63,7 @@ def test_artifact_gate_before_model_loading(tmp_path, monkeypatch, valid):
     weights = tmp_path / "weights.bin"
     weights.write_bytes(b"weights")
     digest = hashlib.sha256(b"weights" if valid else b"other").hexdigest()
-    evidence = dict(checkpoint=b"original", manifest={"schema_version": 1, "records": []},
+    evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
                     config={"seed": 42, "encoders": {"speech": {"artifacts": {
@@ -87,8 +101,9 @@ def test_changed_audio_rejected_before_model_loading(tmp_path, monkeypatch):
     import neuroforge.fusion_corpus_eval as module
 
     (tmp_path / "weights.bin").write_bytes(b"weights")
-    row = {"utterance_id": "test-1"}
-    evidence = dict(checkpoint=b"original", manifest={"records": [row]},
+    manifest = manifest_fixture()
+    row = manifest["records"][4]
+    evidence = dict(checkpoint=b"original", manifest=manifest,
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": .5, "macro_f1": .5, "uar": .5},
                     config={"seed": 42, "encoders": {"speech": {"artifacts": {
@@ -96,7 +111,7 @@ def test_changed_audio_rejected_before_model_loading(tmp_path, monkeypatch):
                     source_revision="a" * 40, dependencies={"torch": "test"})
     record = freeze_fusion(**evidence)
     monkeypatch.setattr(module, "partition_rows",
-                        lambda *args: (SimpleNamespace(utterance_id="test-1"),))
+                        lambda *args: (SimpleNamespace(utterance_id=row["utterance_id"]),))
 
     def reject_audio(metadata, root):
         assert metadata == row
