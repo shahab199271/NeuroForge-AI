@@ -23,7 +23,8 @@ def test_changed_checkpoint_rejected_before_callbacks():
     evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
-                    config={"seed": 42, "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}},
+                    config={"seed": 42, "representation": "speech-text embeddings",
+                            "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}},
                     source_revision="a" * 40, dependencies={"torch": "test"})
     record = freeze_fusion(**evidence)
     evidence["checkpoint"] = b"changed"
@@ -41,7 +42,8 @@ def test_invalid_manifest_rejected_before_callbacks():
     evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
-                    config={"seed": 42, "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}},
+                    config={"seed": 42, "representation": "speech-text embeddings",
+                            "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}},
                     source_revision="a" * 40, dependencies={"torch": "test"})
     record = freeze_fusion(**evidence)
     evidence["manifest"]["schema_version"] = 0
@@ -66,7 +68,8 @@ def test_artifact_gate_before_model_loading(tmp_path, monkeypatch, valid):
     evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
-                    config={"seed": 42, "encoders": {"speech": {"artifacts": {
+                    config={"seed": 42, "representation": "speech-text embeddings",
+                            "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {
                         "weights.bin": digest}}}},
                     source_revision="a" * 40, dependencies={"torch": "test"})
     record = freeze_fusion(**evidence)
@@ -106,7 +109,8 @@ def test_changed_audio_rejected_before_model_loading(tmp_path, monkeypatch):
     evidence = dict(checkpoint=b"original", manifest=manifest,
                     validation={"scope": "validation-only fusion embeddings",
                                 "accuracy": .5, "macro_f1": .5, "uar": .5},
-                    config={"seed": 42, "encoders": {"speech": {"artifacts": {
+                    config={"seed": 42, "representation": "speech-text embeddings",
+                            "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {
                         "weights.bin": hashlib.sha256(b"weights").hexdigest()}}}},
                     source_revision="a" * 40, dependencies={"torch": "test"})
     record = freeze_fusion(**evidence)
