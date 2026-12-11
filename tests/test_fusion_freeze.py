@@ -21,7 +21,7 @@ def inputs():
     return dict(checkpoint=b"weights", manifest=manifest_fixture(),
                 validation={"scope": "validation-only fusion embeddings",
                             "accuracy": .8, "macro_f1": .8, "uar": .8},
-                config={"seed": 42}, source_revision="a" * 40,
+                config={"seed": 42, "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}}, source_revision="a" * 40,
                 dependencies={"torch": "2.5"})
 
 
@@ -86,4 +86,15 @@ def test_invalid_manifest_cannot_be_frozen(kind):
     else:
         manifest["records"][4]["source_waveform_sha256"] = manifest["records"][0]["source_waveform_sha256"]
     with pytest.raises(ValueError):
+        freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("encoders", [None, {}, {"speech": "local"},
+    {"speech": {"artifacts": {}}},
+    {"speech": {"artifacts": {"../weights": "a" * 64}}},
+    {"speech": {"artifacts": {"weights": "invalid"}}}])
+def test_invalid_encoder_provenance(encoders):
+    data = inputs()
+    data["config"]["encoders"] = encoders
+    with pytest.raises(ValueError, match="encoder"):
         freeze_fusion(**data)
