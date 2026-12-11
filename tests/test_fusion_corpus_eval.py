@@ -21,7 +21,7 @@ def manifest_fixture():
 
 def test_changed_checkpoint_rejected_before_callbacks():
     evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
-                    validation={"scope": "validation-only fusion embeddings",
+                    validation={"scope": "validation-only fusion embeddings", "samples": 2,
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
                     config={"seed": 42, "representation": "speech-text embeddings",
                             "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}},
@@ -40,7 +40,7 @@ def test_changed_checkpoint_rejected_before_callbacks():
 
 def test_invalid_manifest_rejected_before_callbacks():
     evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
-                    validation={"scope": "validation-only fusion embeddings",
+                    validation={"scope": "validation-only fusion embeddings", "samples": 2,
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
                     config={"seed": 42, "representation": "speech-text embeddings",
                             "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}},
@@ -66,7 +66,7 @@ def test_artifact_gate_before_model_loading(tmp_path, monkeypatch, valid):
     weights.write_bytes(b"weights")
     digest = hashlib.sha256(b"weights" if valid else b"other").hexdigest()
     evidence = dict(checkpoint=b"original", manifest=manifest_fixture(),
-                    validation={"scope": "validation-only fusion embeddings",
+                    validation={"scope": "validation-only fusion embeddings", "samples": 2,
                                 "accuracy": 0.5, "macro_f1": 0.5, "uar": 0.5},
                     config={"seed": 42, "representation": "speech-text embeddings",
                             "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {
@@ -107,7 +107,7 @@ def test_changed_audio_rejected_before_model_loading(tmp_path, monkeypatch):
     manifest = manifest_fixture()
     row = manifest["records"][4]
     evidence = dict(checkpoint=b"original", manifest=manifest,
-                    validation={"scope": "validation-only fusion embeddings",
+                    validation={"scope": "validation-only fusion embeddings", "samples": 2,
                                 "accuracy": .5, "macro_f1": .5, "uar": .5},
                     config={"seed": 42, "representation": "speech-text embeddings",
                             "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {
