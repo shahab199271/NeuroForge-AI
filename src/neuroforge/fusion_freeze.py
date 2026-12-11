@@ -4,6 +4,7 @@ import math
 import re
 
 from neuroforge.experiment_provenance import canonical_digest
+from neuroforge.fusion_manifest import partition_rows
 
 
 def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
@@ -30,6 +31,7 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
         raise ValueError("Invalid dependency version evidence")
     if type(config.get("seed")) is not int or config["seed"] < 0:
         raise ValueError("Invalid random seed")
+    partition_rows(manifest, "validation")
     return {
         "schema_version": 1,
         "scope": "fusion checkpoint freeze",
