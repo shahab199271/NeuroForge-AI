@@ -32,6 +32,22 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
     if type(config.get("seed")) is not int or config["seed"] < 0:
         raise ValueError("Invalid random seed")
     partition_rows(manifest, "validation")
+    encoders = config.get("encoders")
+    if not isinstance(encoders, dict) or not encoders:
+        raise ValueError("Frozen encoder configuration required")
+    for name, spec in encoders.items():
+        if not isinstance(name, str) or not name.strip() or not isinstance(spec, dict):
+            raise ValueError("Invalid encoder specification")
+        artifacts = spec.get("artifacts")
+        if not isinstance(artifacts, dict) or not artifacts:
+            raise ValueError("Frozen encoder artifact inventory required")
+        for artifact, digest in artifacts.items():
+            if (not isinstance(artifact, str) or not artifact.strip()
+                    or artifact.startswith("/") or ".." in artifact.split("/")
+                    or "\\" in artifact or ":" in artifact
+                    or not isinstance(digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+                raise ValueError("Invalid encoder artifact provenance")
     return {
         "schema_version": 1,
         "scope": "fusion checkpoint freeze",
