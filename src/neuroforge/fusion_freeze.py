@@ -48,6 +48,10 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
                     or not isinstance(digest, str)
                     or not re.fullmatch(r"[0-9a-f]{64}", digest)):
                 raise ValueError("Invalid encoder artifact provenance")
+    if config.get("representation") != "speech-text embeddings":
+        raise ValueError("Invalid fusion representation")
+    if config.get("selection_rule") != "validation macro_f1":
+        raise ValueError("Invalid validation selection rule")
     return {
         "schema_version": 1,
         "scope": "fusion checkpoint freeze",
