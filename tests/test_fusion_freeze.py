@@ -19,7 +19,7 @@ def manifest_fixture():
 
 def inputs():
     return dict(checkpoint=b"weights", manifest=manifest_fixture(),
-                validation={"scope": "validation-only fusion embeddings",
+                validation={"scope": "validation-only fusion embeddings", "samples": 2,
                             "accuracy": .8, "macro_f1": .8, "uar": .8},
                 config={"seed": 42, "representation": "speech-text embeddings",
                         "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}}, source_revision="a" * 40,
@@ -109,4 +109,12 @@ def test_invalid_selection_metadata(key, value):
     data = inputs()
     data["config"][key] = value
     with pytest.raises(ValueError, match="representation|selection rule"):
+        freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("samples", [None, True, 0, 1, 3, 2.0, "2"])
+def test_validation_sample_count_must_match_manifest(samples):
+    data = inputs()
+    data["validation"]["samples"] = samples
+    with pytest.raises(ValueError, match="Validation sample count"):
         freeze_fusion(**data)
