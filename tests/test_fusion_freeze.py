@@ -4,8 +4,21 @@ from neuroforge.experiment_provenance import canonical_digest
 from neuroforge.fusion_freeze import freeze_fusion, verify_fusion_freeze
 
 
+
+def manifest_fixture():
+    rows = []
+    for split in ("train", "validation", "test"):
+        for emotion in ("happy", "sad"):
+            i = len(rows)
+            rows.append(dict(utterance_id=str(i), speaker_id=split,
+                             audio_path=f"{i}.wav", emotion=emotion, split=split,
+                             source_waveform_sha256=f"{i:064x}",
+                             standardized_waveform_sha256=f"{i + 10:064x}"))
+    return dict(schema_version=1, seed=42, labels=["happy", "sad"], records=rows)
+
+
 def inputs():
-    return dict(checkpoint=b"weights", manifest={"id": "manifest"},
+    return dict(checkpoint=b"weights", manifest=manifest_fixture(),
                 validation={"scope": "validation-only fusion embeddings",
                             "accuracy": .8, "macro_f1": .8, "uar": .8},
                 config={"seed": 42}, source_revision="a" * 40,
@@ -59,4 +72,18 @@ def test_missing_seed_rejected():
     data = inputs()
     data["config"] = {"representation": "embedding"}
     with pytest.raises(ValueError, match="Invalid random seed"):
+        freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("kind", ["schema", "leakage", "hash"])
+def test_invalid_manifest_cannot_be_frozen(kind):
+    data = inputs()
+    manifest = data["manifest"]
+    if kind == "schema":
+        manifest["schema_version"] = 0
+    elif kind == "leakage":
+        manifest["records"][4]["speaker_id"] = "train"
+    else:
+        manifest["records"][4]["source_waveform_sha256"] = manifest["records"][0]["source_waveform_sha256"]
+    with pytest.raises(ValueError):
         freeze_fusion(**data)
