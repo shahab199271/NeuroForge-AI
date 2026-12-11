@@ -21,7 +21,8 @@ def inputs():
     return dict(checkpoint=b"weights", manifest=manifest_fixture(),
                 validation={"scope": "validation-only fusion embeddings",
                             "accuracy": .8, "macro_f1": .8, "uar": .8},
-                config={"seed": 42, "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}}, source_revision="a" * 40,
+                config={"seed": 42, "representation": "speech-text embeddings",
+                        "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}}, source_revision="a" * 40,
                 dependencies={"torch": "2.5"})
 
 
@@ -97,4 +98,15 @@ def test_invalid_encoder_provenance(encoders):
     data = inputs()
     data["config"]["encoders"] = encoders
     with pytest.raises(ValueError, match="encoder"):
+        freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("representation", None), ("representation", "raw audio"),
+    ("selection_rule", None), ("selection_rule", "test accuracy"),
+])
+def test_invalid_selection_metadata(key, value):
+    data = inputs()
+    data["config"][key] = value
+    with pytest.raises(ValueError, match="representation|selection rule"):
         freeze_fusion(**data)
