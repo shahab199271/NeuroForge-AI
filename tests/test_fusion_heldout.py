@@ -22,7 +22,7 @@ def manifest_fixture():
 
 def test_frozen_evaluation_gate():
     evidence = dict(checkpoint=b"weights", manifest=manifest_fixture(),
-                    validation={"scope": "validation-only fusion embeddings",
+                    validation={"scope": "validation-only fusion embeddings", "samples": 2,
                                 "accuracy": .8, "macro_f1": .8, "uar": .8},
                     config={"seed": 42, "representation": "speech-text embeddings",
                         "selection_rule": "validation macro_f1", "encoders": {"speech": {"artifacts": {"weights.bin": "a" * 64}}}}, source_revision="a" * 40,
