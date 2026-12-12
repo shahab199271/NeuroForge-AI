@@ -10,21 +10,53 @@ are not supplied by this repository.
 ## Prepare one independent corpus at a time
 
 1. Obtain the corpus under its own applicable license (do not commit it).
-2. Generate an audited manifest with `python -m neuroforge.speech_dataset
-   corpus.jsonl --root /local/corpus --seed 42 --output-json manifest.json`.
-   Manifests must have a speaker-disjoint train/validation/test assignment.
-   Auditing checks exact waveform hashes but cannot authenticate speaker IDs.
-3. Produce **precomputed frozen-encoder embeddings for train and validation
-   only** using local, licensed upstream models. Save two dictionaries using
-   `torch.save`. Every key is the manifest utterance ID; every value is a
-   triplet `(speech_tensor, text_tensor, modality_mask)`: rank-one float
-   tensors of fixed dimensions and a Boolean `torch.tensor([speech, text])`.
-   The loader uses `torch.load(..., weights_only=True)`. Missing modalities
-   may use arbitrary values but must have their mask bit false. At least one
-   modality per utterance must be available. Do not mix train and validation
-   identifiers or load test embeddings for model selection.
-4. Save `encoders.json` with local weight/config/tokenizer SHA-256 inventories,
-   for example:
+2. Generate a verified, speaker-disjoint manifest using the **official corpus importer**.
+   Review the license and explicitly acknowledge permitted use; use the actual
+   release identifier, not the example placeholder.
+
+   ```bash
+   python -m neuroforge.corpus_import \
+     --corpus ravdess --root /local/RAVDESS \
+     --source-version REPLACE_WITH_ACQUIRED_RELEASE \
+     --acknowledge-license --seed 42 \
+     --output-json /local/ravdess-manifest.json
+
+   python -m neuroforge.corpus_import \
+     --corpus crema-d --root /local/CREMA-D \
+     --source-version REPLACE_WITH_ACQUIRED_RELEASE \
+     --expected-count REPLACE_WITH_VERIFIED_WAV_COUNT \
+     --acknowledge-license --seed 42 \
+     --output-json /local/crema-manifest.json
+   ```
+
+   The RAVDESS importer requires all 1,440 speech clips and its actor-balanced
+   split; CREMA-D requires an explicitly verified WAV count. Use different
+   manifests and output paths for each corpus.
+
+3. For an immediately runnable **speech-only baseline**, produce development
+   embeddings from a licensed local WavLM/HuBERT/Wav2Vec2 snapshot (three
+   files: config.json, preprocessor_config.json, model.safetensors):
+
+   ```bash
+   python -m neuroforge.fusion_embedding_cli \
+     --manifest /local/ravdess-manifest.json \
+     --dataset-root /local/RAVDESS \
+     --encoder-dir /local/wavlm-snapshot \
+     --representation last4 --device cpu \
+     --output-dir /local/embeddings/ravdess-wavlm
+   ```
+
+   This reads **only train and validation audio** and writes `train.pt`,
+   `validation.pt` and `encoders.json` with local file hashes. The text
+   dimension is a masked placeholder, so the resulting run is *not* a measured
+   multimodal gain. For actual multimodal training, independently obtain and
+   audit text features. Each embedding file must remain a `torch.save`
+   dictionary keyed by utterance ID, mapping to `(speech_tensor, text_tensor,
+   modality_mask)`. At least one modality must exist for every utterance.
+   Use `torch.load(..., weights_only=True)`; no test embeddings enter fitting.
+
+4. Use the generated `encoders.json` or, for externally produced text
+   embeddings, provide an audited encoder inventory with SHA-256, for example:
 
    ```json
    {
@@ -43,11 +75,11 @@ are not supplied by this repository.
 
 ```bash
 python -m neuroforge.fusion_fit_cli \
-  --manifest manifest.json \
-  --train-embeddings /local/embeddings/train.pt \
-  --validation-embeddings /local/embeddings/validation.pt \
-  --encoders-json encoders.json \
-  --artifact-root speech=/local/speech-encoder \
+  --manifest /local/ravdess-manifest.json \
+  --train-embeddings /local/embeddings/ravdess-wavlm/train.pt \
+  --validation-embeddings /local/embeddings/ravdess-wavlm/validation.pt \
+  --encoders-json /local/embeddings/ravdess-wavlm/encoders.json \
+  --artifact-root speech=/local/wavlm-snapshot \
   --source-revision "$(git rev-parse HEAD)" \
   --epochs 20 --batch-size 32 --hidden 64 \
   --learning-rate 0.001 --seed 42 --device cpu \
