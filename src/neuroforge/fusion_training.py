@@ -36,6 +36,12 @@ def train_fusion_step(model, optimizer, speech, text, available, labels,
     if not torch.isfinite(loss):
         raise ValueError("Non-finite training loss")
     loss.backward()
+    # A finite scalar loss does not guarantee finite gradients.
+    for group in optimizer.param_groups:
+        for parameter in group["params"]:
+            if parameter.grad is not None and not torch.isfinite(parameter.grad).all():
+                optimizer.zero_grad(set_to_none=True)
+                raise ValueError("Non-finite training gradient")
     optimizer.step()
     return float(loss.detach())
 
