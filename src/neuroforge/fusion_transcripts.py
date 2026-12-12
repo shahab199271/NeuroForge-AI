@@ -43,3 +43,28 @@ def attach_text(manifest, split, speech_embeddings, transcripts, encoder, *,
         result[key] = (speech, vector.detach().cpu().float(),
                        torch.tensor([True, value is not None]))
     return result
+
+
+def frozen_transcript_digest(config, split):
+    """Read an independently pinned partition digest from frozen configuration."""
+    pins = config.get("transcript_sha256")
+    if not isinstance(pins, dict) or set(pins) != {"train", "validation", "test"}:
+        raise ValueError("All transcript partitions must be pinned")
+    if any(not isinstance(value, str) or len(value) != 64
+           or any(c not in "0123456789abcdef" for c in value)
+           for value in pins.values()):
+        raise ValueError("Invalid transcript digest")
+    if split not in pins:
+        raise ValueError("Unknown transcript partition")
+    return pins[split]
+
+
+def align_frozen_text(manifest, split, speech_embeddings, transcripts, encoder, config):
+    """Align a partition using its frozen transcript digest and manifest order."""
+    from neuroforge.fusion_manifest import align_embeddings
+
+    embeddings = attach_text(
+        manifest, split, speech_embeddings, transcripts, encoder,
+        expected_transcript_sha256=frozen_transcript_digest(config, split),
+    )
+    return align_embeddings(manifest, split, embeddings)
