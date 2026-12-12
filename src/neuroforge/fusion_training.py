@@ -43,9 +43,10 @@ def train_fusion_step(model, optimizer, speech, text, available, labels,
 @torch.no_grad()
 def predict_fusion(model, speech, text, available):
     """Return class probabilities without modifying model parameters."""
-    was_training = model.training
+    modes = [(module, module.training) for module in model.modules()]
     try:
         model.eval()
         return model(speech, text, available).float().softmax(dim=-1)
     finally:
-        model.train(was_training)
+        for module, training in modes:
+            module.training = training
