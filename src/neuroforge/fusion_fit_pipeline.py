@@ -58,6 +58,7 @@ def fit_and_freeze(manifest, train_embeddings, validation_embeddings, *,
         # Stable Phase 4.6 freeze protocol token; detailed tie-break below.
         "selection_rule": "validation macro_f1",
         "selection_tiebreak": "validation UAR, then earliest epoch",
+        "precision_policy": "float32 fusion head; TF32 disabled during fitting",
         "encoders": encoders,
         "architecture": architecture,
         "training": {"optimizer": "Adam", "learning_rate": float(learning_rate),
@@ -66,15 +67,26 @@ def fit_and_freeze(manifest, train_embeddings, validation_embeddings, *,
     device = torch.device(device)
     cuda_devices = ([device.index if device.index is not None
                      else torch.cuda.current_device()] if device.type == "cuda" else [])
-    with torch.random.fork_rng(devices=cuda_devices):
-        torch.manual_seed(seed)
-        if device.type == "cuda":
-            torch.cuda.manual_seed_all(seed)
-        model = EmotionFusion(**architecture).to(device)
-        optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
-        fit = fit_fusion(model, optimizer, manifest, train_embeddings,
-                         validation_embeddings, epochs=epochs, batch_size=batch_size,
-                         seed=seed)
+    old_precision = torch.get_float32_matmul_precision()
+    old_matmul_tf32 = torch.backends.cuda.matmul.allow_tf32
+    old_cudnn_tf32 = torch.backends.cudnn.allow_tf32
+    try:
+        torch.set_float32_matmul_precision("highest")
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
+        with torch.random.fork_rng(devices=cuda_devices):
+            torch.manual_seed(seed)
+            if device.type == "cuda":
+                torch.cuda.manual_seed_all(seed)
+            model = EmotionFusion(**architecture).to(device)
+            optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+            fit = fit_fusion(model, optimizer, manifest, train_embeddings,
+                             validation_embeddings, epochs=epochs, batch_size=batch_size,
+                             seed=seed)
+    finally:
+        torch.set_float32_matmul_precision(old_precision)
+        torch.backends.cuda.matmul.allow_tf32 = old_matmul_tf32
+        torch.backends.cudnn.allow_tf32 = old_cudnn_tf32
     if fit["selection_rule"] != (
             "validation macro-F1, then UAR, earliest epoch"):
         raise ValueError("Training selection policy changed")
