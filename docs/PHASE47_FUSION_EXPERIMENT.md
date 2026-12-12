@@ -103,11 +103,14 @@ canonical `selection_rule="validation macro_f1"` token; the full tie-break
 is recorded as `selection_tiebreak` in the hashed config. The selected model
 state is restored before checkpoint serialization.
 
-Independently verify the persisted bundle before any held-out evaluation:
+Independently verify the persisted bundle before any held-out evaluation.
+Set `INDEPENDENT_FREEZE_SHA256` from the digest recorded at freeze time in a
+separate trusted location, not from the current bundle's local digest file:
 
 ```bash
 python -m neuroforge.fusion_verify_cli \
   --evidence-dir /local/results/ravdess-phase47-seed42 \
+  --expected-freeze-sha256 "$INDEPENDENT_FREEZE_SHA256" \
   --source-revision "$(git rev-parse HEAD)" \
   --artifact-root speech=/local/wavlm-snapshot
 ```
@@ -124,6 +127,7 @@ alter the trained model, run the held-out **speech-only** evaluation exactly onc
 ```bash
 python -m neuroforge.fusion_heldout_cli \
   --evidence-dir /local/results/ravdess-phase47-seed42 \
+  --expected-freeze-sha256 "$INDEPENDENT_FREEZE_SHA256" \
   --source-revision "$(git rev-parse HEAD)" \
   --encoder-dir /local/wavlm-snapshot \
   --dataset-root /local/RAVDESS --device cpu \
