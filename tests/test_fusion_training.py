@@ -1,3 +1,4 @@
+import pytest
 import torch
 
 from neuroforge.emotion_fusion import EmotionFusion
@@ -24,3 +25,29 @@ def test_student_training_and_teacher_preservation():
     probabilities = predict_fusion(student, speech, text, mask)
     torch.testing.assert_close(probabilities.sum(dim=-1), torch.ones(4))
     assert student.training
+
+
+def test_teacher_optimizer_overlap_rejected_before_update():
+    student = EmotionFusion(4, 3, 4, 2)
+    teacher = EmotionFusion(4, 3, 8, 2)
+    optimizer = torch.optim.SGD(
+        list(student.parameters()) + list(teacher.parameters()), lr=0.1)
+    speech, text = torch.randn(4, 4), torch.randn(4, 3)
+    mask = torch.ones(4, 2, dtype=torch.bool)
+    labels = torch.tensor([0, 1, 0, 1])
+    with pytest.raises(ValueError, match="Optimizer must not contain teacher"):
+        train_fusion_step(student, optimizer, speech, text, mask,
+                          labels, teacher=teacher)
+
+
+def test_teacher_mixed_module_modes_restored():
+    student = EmotionFusion(4, 3, 4, 2)
+    teacher = EmotionFusion(4, 3, 8, 2)
+    teacher.train()
+    next(iter(teacher.children())).eval()
+    modes = [module.training for module in teacher.modules()]
+    optimizer = torch.optim.SGD(student.parameters(), lr=0.1)
+    train_fusion_step(student, optimizer, torch.randn(4, 4),
+                      torch.randn(4, 3), torch.ones(4, 2, dtype=torch.bool),
+                      torch.tensor([0, 1, 0, 1]), teacher=teacher)
+    assert [module.training for module in teacher.modules()] == modes
