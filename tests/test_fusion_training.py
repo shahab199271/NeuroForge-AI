@@ -51,3 +51,30 @@ def test_teacher_mixed_module_modes_restored():
                       torch.randn(4, 3), torch.ones(4, 2, dtype=torch.bool),
                       torch.tensor([0, 1, 0, 1]), teacher=teacher)
     assert [module.training for module in teacher.modules()] == modes
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_prediction_restores_mixed_modes(fail):
+    class MixedModel(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.child = torch.nn.Dropout()
+
+        def forward(self, speech, text, available):
+            assert not self.training and not self.child.training
+            if fail:
+                raise RuntimeError("inference failed")
+            return speech
+
+    model = MixedModel()
+    model.train()
+    model.child.eval()
+    modes = [module.training for module in model.modules()]
+    args = (model, torch.randn(4, 2), None, None)
+    if fail:
+        with pytest.raises(RuntimeError, match="inference failed"):
+            predict_fusion(*args)
+    else:
+        probabilities = predict_fusion(*args)
+        torch.testing.assert_close(probabilities.sum(dim=-1), torch.ones(4))
+    assert [module.training for module in model.modules()] == modes
