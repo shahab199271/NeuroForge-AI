@@ -10,6 +10,7 @@ from neuroforge.experiment_provenance import canonical_digest
 from neuroforge.fusion_fit_cli import main
 from neuroforge.fusion_fit_pipeline import fit_and_freeze
 from neuroforge.fusion_freeze import verify_fusion_freeze
+from neuroforge.fusion_verify_cli import verify_bundle
 
 
 def sample(tmp_path):
@@ -41,10 +42,16 @@ def sample(tmp_path):
 
 def test_fit_and_freeze_roundtrip_and_checkpoint(tmp_path):
     manifest, train, validation, encoders, roots = sample(tmp_path)
+    old_precision = torch.get_float32_matmul_precision()
+    old_matmul = torch.backends.cuda.matmul.allow_tf32
+    old_cudnn = torch.backends.cudnn.allow_tf32
     result = fit_and_freeze(
         manifest, train, validation, encoders=encoders, artifact_roots=roots,
         dependencies={"torch": str(torch.__version__)}, source_revision="a" * 40,
         epochs=2, batch_size=1, hidden=4, seed=42)
+    assert torch.get_float32_matmul_precision() == old_precision
+    assert torch.backends.cuda.matmul.allow_tf32 == old_matmul
+    assert torch.backends.cudnn.allow_tf32 == old_cudnn
     assert result["fit"]["selected_epoch"] in (1, 2)
     assert result["fit"]["validation"]["scope"] == "validation-only fusion embeddings"
     assert result["record"]["checkpoint_sha256"] == hashlib.sha256(
@@ -109,5 +116,14 @@ def test_cli_creates_complete_evidence_without_overwrite(tmp_path):
     assert (output / "freeze.sha256").read_text().strip() == canonical_digest(record)
     assert json.loads((output / "validation.json").read_text())["samples"] == 2
     assert not (output / "test.json").exists()
+    assert verify_bundle(output, source_revision="a" * 40,
+                         artifact_roots=roots) == canonical_digest(record)
+    with pytest.raises(ValueError, match="Source revision"):
+        verify_bundle(output, source_revision="b" * 40,
+                      artifact_roots=roots)
     with pytest.raises(ValueError, match="already exists"):
         main(args)
+    (output / "checkpoint.pt").write_bytes(b"tampered-checkpoint")
+    with pytest.raises(ValueError, match="Frozen evidence mismatch"):
+        verify_bundle(output, source_revision="a" * 40,
+                      artifact_roots=roots)
