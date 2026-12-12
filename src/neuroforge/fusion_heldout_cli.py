@@ -21,12 +21,13 @@ from neuroforge.speech_dataset import load_prepared_audio
 
 
 def evaluate_heldout_bundle(evidence_dir, *, source_revision, encoder_dir,
-                            dataset_root, device="cpu"):
+                            dataset_root, device="cpu", expected_freeze_sha256=None):
     """Read held-out audio only after all persisted training evidence is verified."""
     directory = Path(evidence_dir)
     encoder_dir = Path(encoder_dir)
     digest = verify_bundle(directory, source_revision=source_revision,
-                           artifact_roots={"speech": encoder_dir})
+                           artifact_roots={"speech": encoder_dir},
+                           expected_freeze_sha256=expected_freeze_sha256)
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     config = json.loads((directory / "config.json").read_text(encoding="utf-8"))
     encoders = config["encoders"]
@@ -107,13 +108,15 @@ def main(argv=None):
     parser.add_argument("--dataset-root", type=Path, required=True)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--output-json", type=Path, required=True)
+    parser.add_argument("--expected-freeze-sha256", required=True)
     args = parser.parse_args(argv)
     output = args.output_json
     if output.suffix.lower() != ".json" or output.exists() or output.is_symlink():
         parser.error("Choose a new JSON output; never overwrite held-out evidence")
     result = evaluate_heldout_bundle(
         args.evidence_dir, source_revision=args.source_revision,
-        encoder_dir=args.encoder_dir, dataset_root=args.dataset_root, device=args.device)
+        encoder_dir=args.encoder_dir, dataset_root=args.dataset_root, device=args.device,
+        expected_freeze_sha256=args.expected_freeze_sha256)
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x", encoding="utf-8") as handle:
         json.dump(result, handle, indent=2, sort_keys=True, allow_nan=False)
