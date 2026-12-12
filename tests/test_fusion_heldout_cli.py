@@ -108,3 +108,18 @@ def test_heldout_rejects_mismatched_source_before_test(monkeypatch, tmp_path):
         evaluate_heldout_bundle(
             evidence, source_revision="b" * 40,
             encoder_dir=model_dir, dataset_root=tmp_path)
+
+
+def test_independent_anchor_rejects_replaced_local_digest(monkeypatch, tmp_path):
+    evidence, model_dir, _ = _bundle(tmp_path)
+    anchor = (evidence / "freeze.sha256").read_text().strip()
+    (evidence / "freeze.sha256").write_text("0" * 64)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Held-out audio accessed despite anchor mismatch")
+
+    monkeypatch.setattr("neuroforge.fusion_heldout_cli.load_prepared_audio", forbidden)
+    with pytest.raises(ValueError, match="Independent freeze SHA-256 mismatch"):
+        evaluate_heldout_bundle(
+            evidence, source_revision="a" * 40, encoder_dir=model_dir,
+            dataset_root=tmp_path, expected_freeze_sha256=anchor)
