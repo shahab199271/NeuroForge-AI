@@ -8,6 +8,7 @@ from neuroforge.emotion_fusion import distillation_loss
 def train_fusion_step(model, optimizer, speech, text, available, labels,
                       *, teacher=None, temperature=2.0, alpha=0.5):
     """Update student on a training batch; teacher stays frozen."""
+    student_ids = {id(p) for p in model.parameters()}
     if teacher is not None:
         if teacher is model:
             raise ValueError("Teacher and student must be distinct")
@@ -17,6 +18,9 @@ def train_fusion_step(model, optimizer, speech, text, available, labels,
         if any(id(p) in teacher_ids for group in optimizer.param_groups
                for p in group["params"]):
             raise ValueError("Optimizer must not contain teacher parameters")
+    if any(id(p) not in student_ids for group in optimizer.param_groups
+           for p in group["params"]):
+        raise ValueError("Optimizer must contain only student parameters")
     model.train()
     optimizer.zero_grad(set_to_none=True)
     logits = model(speech, text, available)
@@ -34,6 +38,7 @@ def train_fusion_step(model, optimizer, speech, text, available, labels,
         loss = distillation_loss(logits, targets, labels,
                                  temperature=temperature, alpha=alpha)
     if not torch.isfinite(loss):
+        optimizer.zero_grad(set_to_none=True)
         raise ValueError("Non-finite training loss")
     loss.backward()
     # A finite scalar loss does not guarantee finite gradients.
