@@ -1,5 +1,7 @@
 """Offline frozen text embeddings. Maintainer: Shahab Baloochi."""
 import hashlib
+import re
+from collections.abc import Mapping
 from pathlib import Path
 
 import torch
@@ -19,6 +21,20 @@ def inventory(directory):
     return result
 
 
+def verify_inventory(directory, expected):
+    """Check a caller-pinned artifact inventory before model loading."""
+    if not isinstance(expected, Mapping) or set(expected) != set(FILES):
+        raise ValueError("Complete expected text artifact inventory required")
+    pinned = dict(expected)
+    if any(not isinstance(v, str) or re.fullmatch(r"[0-9a-f]{64}", v) is None
+           for v in pinned.values()):
+        raise ValueError("Invalid expected SHA-256")
+    actual = inventory(directory)
+    if actual != pinned:
+        raise ValueError("Text artifact SHA-256 mismatch")
+    return actual
+
+
 def masked_mean(hidden, mask):
     if hidden.ndim != 3 or mask.shape != hidden.shape[:2]:
         raise ValueError("Invalid token dimensions")
@@ -33,21 +49,21 @@ def masked_mean(hidden, mask):
 
 class FrozenTextEncoder:
     """BERT-family local snapshots; no network or remote code."""
-    def __init__(self, directory, device="cpu", max_length=128):
-        from transformers import AutoConfig, AutoModel, PreTrainedTokenizerFast
-
+    def __init__(self, directory, device="cpu", max_length=128, *, expected_artifacts):
         self.device = torch.device(device)
         if self.device.type not in ("cpu", "cuda"):
             raise ValueError("Unsupported device")
         if type(max_length) is not int or max_length < 2:
             raise ValueError("Invalid maximum length")
         root = Path(directory).resolve(strict=True)
-        self.artifacts = inventory(root)
+        self.artifacts = verify_inventory(root, expected_artifacts)
+        from transformers import AutoConfig, AutoModel, PreTrainedTokenizerFast
         options = dict(local_files_only=True, trust_remote_code=False)
         config = AutoConfig.from_pretrained(str(root), **options)
         if config.model_type != "bert" or max_length > config.max_position_embeddings:
             raise ValueError("Unsupported text model or sequence length")
-        self.tokenizer = PreTrainedTokenizerFast.from_pretrained(str(root), local_files_only=True)
+        self.tokenizer = PreTrainedTokenizerFast(tokenizer_file=str(root / "tokenizer.json"),
+                                                    pad_token="[PAD]")
         self.model, info = AutoModel.from_pretrained(
             str(root), config=config, use_safetensors=True,
             output_loading_info=True, **options)
