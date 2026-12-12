@@ -10,7 +10,9 @@ from neuroforge.fusion_manifest import partition_rows
 def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
                   config: dict, source_revision: str, dependencies: dict):
     """Bind a selected checkpoint to its validation evidence before held-out use."""
-    if not checkpoint or not re.fullmatch(r"[0-9a-f]{40}", source_revision):
+    if not all(isinstance(item, dict) for item in (manifest, validation, config, dependencies)):
+        raise ValueError("Expected mapping evidence")
+    if not isinstance(checkpoint, bytes) or not checkpoint or not isinstance(source_revision, str) or not re.fullmatch(r"[0-9a-f]{40}", source_revision):
         raise ValueError("Checkpoint and exact source revision required")
     if validation.get("scope") != "validation-only fusion embeddings":
         raise ValueError("Expected validation-only evidence")
@@ -24,8 +26,6 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
             raise ValueError("Invalid validation metric")
     if not config or not dependencies or not manifest:
         raise ValueError("Manifest, configuration and dependencies required")
-    if not all(isinstance(item, dict) for item in (manifest, config, dependencies)):
-        raise ValueError("Expected mapping evidence")
     if any(not isinstance(name, str) or not name.strip()
            or not isinstance(version, str) or not version.strip()
            for name, version in dependencies.items()):
