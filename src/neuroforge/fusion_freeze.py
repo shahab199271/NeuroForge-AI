@@ -14,8 +14,9 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
         raise ValueError("Checkpoint and exact source revision required")
     if validation.get("scope") != "validation-only fusion embeddings":
         raise ValueError("Expected validation-only evidence")
-    if "test" in validation:
-        raise ValueError("Held-out evidence forbidden")
+    allowed = {"scope", "samples", "accuracy", "macro_f1", "uar"}
+    if set(validation) - allowed:
+        raise ValueError("Held-out or unexpected validation evidence forbidden")
     for metric in ("accuracy", "macro_f1", "uar"):
         value = validation.get(metric)
         if (type(value) not in (int, float) or not math.isfinite(value)
