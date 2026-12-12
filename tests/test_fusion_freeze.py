@@ -118,3 +118,11 @@ def test_validation_sample_count_must_match_manifest(samples):
     data["validation"]["samples"] = samples
     with pytest.raises(ValueError, match="Validation sample count"):
         freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("field", ["test_accuracy", "heldout", "extra"])
+def test_unexpected_validation_fields_rejected(field):
+    data = inputs()
+    data["validation"][field] = 0.9
+    with pytest.raises(ValueError, match="unexpected validation evidence"):
+        freeze_fusion(**data)
