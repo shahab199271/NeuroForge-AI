@@ -103,6 +103,21 @@ canonical `selection_rule="validation macro_f1"` token; the full tie-break
 is recorded as `selection_tiebreak` in the hashed config. The selected model
 state is restored before checkpoint serialization.
 
+Independently verify the persisted bundle before any held-out evaluation:
+
+```bash
+python -m neuroforge.fusion_verify_cli \\
+  --evidence-dir /local/results/ravdess-phase47-seed42 \\
+  --source-revision "$(git rev-parse HEAD)" \\
+  --artifact-root speech=/local/wavlm-snapshot
+```
+
+This checks checkpoint, manifest, config, environment and validation digests,
+selection history, source revision, and all declared encoder artifact hashes.
+It does **not** deserialize the checkpoint or load a single test utterance.
+Keep a separately recorded copy of the expected freeze SHA-256 to detect
+coordinated changes to both the record and its local digest file.
+
 **Hold out the test set** until the immutable freeze, checkpoint digest,
 encoder artifact inventory, dependency versions, source revision and manifest
 have been independently inspected. The existing
