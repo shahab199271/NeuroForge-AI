@@ -78,3 +78,22 @@ def test_prediction_restores_mixed_modes(fail):
         probabilities = predict_fusion(*args)
         torch.testing.assert_close(probabilities.sum(dim=-1), torch.ones(4))
     assert [module.training for module in model.modules()] == modes
+
+
+def test_nonfinite_gradient_does_not_update_student():
+    student = EmotionFusion(4, 3, 4, 2)
+    optimizer = torch.optim.SGD(student.parameters(), lr=0.1, momentum=0.9)
+    before = [p.detach().clone() for p in student.parameters()]
+    parameter = next(student.parameters())
+    handle = parameter.register_hook(lambda grad: torch.full_like(grad, float("nan")))
+    try:
+        with pytest.raises(ValueError, match="Non-finite training gradient"):
+            train_fusion_step(student, optimizer, torch.randn(4, 4),
+                              torch.randn(4, 3), torch.ones(4, 2, dtype=torch.bool),
+                              torch.tensor([0, 1, 0, 1]))
+    finally:
+        handle.remove()
+    for p, original in zip(student.parameters(), before):
+        torch.testing.assert_close(p, original)
+        assert p.grad is None
+    assert not optimizer.state
