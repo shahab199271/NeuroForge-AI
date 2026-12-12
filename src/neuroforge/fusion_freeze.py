@@ -52,6 +52,12 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
                     or not isinstance(digest, str)
                     or not re.fullmatch(r"[0-9a-f]{64}", digest)):
                 raise ValueError("Invalid encoder artifact provenance")
+    if "transcript_sha256" in config:
+        from neuroforge.fusion_transcripts import frozen_transcript_digest
+
+        frozen_transcript_digest(config, "train")
+        if "text" not in encoders:
+            raise ValueError("Frozen text encoder provenance required")
     if config.get("representation") != "speech-text embeddings":
         raise ValueError("Invalid fusion representation")
     if config.get("selection_rule") != "validation macro_f1":
