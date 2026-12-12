@@ -48,6 +48,7 @@ def extract_development_embeddings(manifest, dataset_root, encoder_dir, *,
     old_matmul = torch.backends.cuda.matmul.allow_tf32
     old_cudnn = torch.backends.cudnn.allow_tf32
     result = {}
+    metadata = {row["utterance_id"]: row for row in manifest["records"]}
     try:
         torch.set_float32_matmul_precision("highest")
         torch.backends.cuda.matmul.allow_tf32 = False
@@ -55,9 +56,7 @@ def extract_development_embeddings(manifest, dataset_root, encoder_dir, *,
         for split in ("train", "validation"):
             mapping = {}
             for row in rows[split]:
-                samples = load_prepared_audio(
-                    next(item for item in manifest["records"]
-                         if item["utterance_id"] == row.utterance_id), dataset_root)
+                samples = load_prepared_audio(metadata[row.utterance_id], dataset_root)
                 features = encoder.encode(samples)
                 base = "last4" if representation.startswith("last4") else "last"
                 vector = np.asarray(features[base], dtype=np.float64)
