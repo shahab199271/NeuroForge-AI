@@ -97,3 +97,20 @@ def test_nonfinite_gradient_does_not_update_student():
         torch.testing.assert_close(p, original)
         assert p.grad is None
     assert not optimizer.state
+
+
+def test_foreign_optimizer_parameter_rejected_before_forward():
+    student = EmotionFusion(4, 3, 4, 2)
+    foreign = torch.nn.Parameter(torch.ones(1))
+    foreign.grad = torch.ones_like(foreign)
+    optimizer = torch.optim.SGD(
+        list(student.parameters()) + [foreign], lr=0.1)
+    student.eval()
+    with pytest.raises(ValueError, match="only student parameters"):
+        train_fusion_step(student, optimizer, torch.randn(4, 4),
+                          torch.randn(4, 3), torch.ones(4, 2, dtype=torch.bool),
+                          torch.tensor([0, 1, 0, 1]))
+    assert not student.training
+    torch.testing.assert_close(foreign, torch.ones(1))
+    torch.testing.assert_close(foreign.grad, torch.ones(1))
+    assert not optimizer.state
