@@ -4,6 +4,8 @@ Maintainer: Shahab Baloochi.
 """
 import argparse
 import json
+import hmac
+import re
 from pathlib import Path
 
 from neuroforge.fusion_artifacts import verify_encoder_artifacts
@@ -15,11 +17,17 @@ def _json(directory, name):
     return json.loads((directory / name).read_text(encoding="utf-8"))
 
 
-def verify_bundle(directory, *, source_revision, artifact_roots):
+def verify_bundle(directory, *, source_revision, artifact_roots, expected_freeze_sha256=None):
     """Check all saved freeze inputs and encoder files without reading test data."""
     directory = Path(directory)
     expected = (directory / "freeze.sha256").read_text(
         encoding="ascii").strip()
+    if expected_freeze_sha256 is not None:
+        if not isinstance(expected_freeze_sha256, str) or not re.fullmatch(
+                r"[0-9a-f]{64}", expected_freeze_sha256):
+            raise ValueError("Invalid independent freeze SHA-256")
+        if not hmac.compare_digest(expected, expected_freeze_sha256):
+            raise ValueError("Independent freeze SHA-256 mismatch")
     record = _json(directory, "freeze.json")
     manifest = _json(directory, "manifest.json")
     validation = _json(directory, "validation.json")
@@ -63,10 +71,12 @@ def main(argv=None):
     parser.add_argument("--evidence-dir", type=Path, required=True)
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--artifact-root", action="append", required=True)
+    parser.add_argument("--expected-freeze-sha256", required=True)
     args = parser.parse_args(argv)
     digest = verify_bundle(
         args.evidence_dir, source_revision=args.source_revision,
-        artifact_roots=_roots(args.artifact_root))
+        artifact_roots=_roots(args.artifact_root),
+        expected_freeze_sha256=args.expected_freeze_sha256)
     print("Freeze verified:", digest)
 
 
