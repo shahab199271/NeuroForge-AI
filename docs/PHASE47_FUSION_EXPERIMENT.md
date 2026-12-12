@@ -118,6 +118,25 @@ It does **not** deserialize the checkpoint or load a single test utterance.
 Keep a separately recorded copy of the expected freeze SHA-256 to detect
 coordinated changes to both the record and its local digest file.
 
+After independently checking the frozen evidence and choosing not to
+alter the trained model, run the held-out **speech-only** evaluation exactly once:
+
+```bash
+python -m neuroforge.fusion_heldout_cli \\
+  --evidence-dir /local/results/ravdess-phase47-seed42 \\
+  --source-revision "$(git rev-parse HEAD)" \\
+  --encoder-dir /local/wavlm-snapshot \\
+  --dataset-root /local/RAVDESS --device cpu \\
+  --output-json /local/results/ravdess-heldout-seed42.json
+```
+
+The held-out CLI verifies the entire bundle **before** reading a test waveform,
+loads the frozen classifier with `weights_only=True`, reuses the declared speech
+representation and only then computes test accuracy, macro-F1 and UAR.
+It performs no model-selection or optimization on test data. Save each seed
+and corpus as a separate immutable result. Do not equate this speech-only
+pipeline to an evaluated multimodal system.
+
 **Hold out the test set** until the immutable freeze, checkpoint digest,
 encoder artifact inventory, dependency versions, source revision and manifest
 have been independently inspected. The existing
