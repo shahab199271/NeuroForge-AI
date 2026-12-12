@@ -126,3 +126,16 @@ def test_unexpected_validation_fields_rejected(field):
     data["validation"][field] = 0.9
     with pytest.raises(ValueError, match="unexpected validation evidence"):
         freeze_fusion(**data)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("manifest", []), ("validation", None), ("validation", []),
+    ("config", "config"), ("dependencies", ["torch"]),
+    ("checkpoint", "weights"), ("checkpoint", bytearray(b"weights")),
+    ("source_revision", None), ("source_revision", 42),
+])
+def test_invalid_evidence_types_rejected(key, value):
+    data = inputs()
+    data[key] = value
+    with pytest.raises(ValueError):
+        freeze_fusion(**data)
