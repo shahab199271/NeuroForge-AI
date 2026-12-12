@@ -106,9 +106,9 @@ state is restored before checkpoint serialization.
 Independently verify the persisted bundle before any held-out evaluation:
 
 ```bash
-python -m neuroforge.fusion_verify_cli \\
-  --evidence-dir /local/results/ravdess-phase47-seed42 \\
-  --source-revision "$(git rev-parse HEAD)" \\
+python -m neuroforge.fusion_verify_cli \
+  --evidence-dir /local/results/ravdess-phase47-seed42 \
+  --source-revision "$(git rev-parse HEAD)" \
   --artifact-root speech=/local/wavlm-snapshot
 ```
 
@@ -122,11 +122,11 @@ After independently checking the frozen evidence and choosing not to
 alter the trained model, run the held-out **speech-only** evaluation exactly once:
 
 ```bash
-python -m neuroforge.fusion_heldout_cli \\
-  --evidence-dir /local/results/ravdess-phase47-seed42 \\
-  --source-revision "$(git rev-parse HEAD)" \\
-  --encoder-dir /local/wavlm-snapshot \\
-  --dataset-root /local/RAVDESS --device cpu \\
+python -m neuroforge.fusion_heldout_cli \
+  --evidence-dir /local/results/ravdess-phase47-seed42 \
+  --source-revision "$(git rev-parse HEAD)" \
+  --encoder-dir /local/wavlm-snapshot \
+  --dataset-root /local/RAVDESS --device cpu \
   --output-json /local/results/ravdess-heldout-seed42.json
 ```
 
