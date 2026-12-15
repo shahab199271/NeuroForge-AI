@@ -139,3 +139,28 @@ def test_invalid_evidence_types_rejected(key, value):
     data[key] = value
     with pytest.raises(ValueError):
         freeze_fusion(**data)
+
+
+def test_transcript_pins_bound_to_freeze():
+    data = inputs()
+    config = data["config"]
+    config["encoders"]["text"] = {"artifacts": {"weights.bin": "b" * 64}}
+    config["transcript_sha256"] = dict(train="a" * 64, validation="b" * 64,
+                                      test="c" * 64)
+    record = freeze_fusion(**data)
+    digest = canonical_digest(record)
+    verify_fusion_freeze(record, digest, **data)
+    config["transcript_sha256"]["test"] = "d" * 64
+    with pytest.raises(ValueError, match="evidence"):
+        verify_fusion_freeze(record, digest, **data)
+    del config["transcript_sha256"]["test"]
+    with pytest.raises(ValueError, match="pinned"):
+        freeze_fusion(**data)
+
+
+def test_transcript_pins_require_text_encoder():
+    data = inputs()
+    data["config"]["transcript_sha256"] = dict.fromkeys(
+        ("train", "validation", "test"), "a" * 64)
+    with pytest.raises(ValueError, match="text encoder"):
+        freeze_fusion(**data)
