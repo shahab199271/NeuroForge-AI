@@ -13,6 +13,8 @@ from neuroforge.fusion_artifacts import verify_encoder_artifacts
 from neuroforge.fusion_fit import fit_fusion
 from neuroforge.fusion_freeze import freeze_fusion, verify_fusion_freeze
 from neuroforge.fusion_manifest import align_embeddings
+from neuroforge.frozen_text import verify_inventory
+from neuroforge.fusion_transcripts import frozen_transcript_digest
 
 
 def fit_and_freeze(manifest, train_embeddings, validation_embeddings, *,
@@ -42,9 +44,20 @@ def fit_and_freeze(manifest, train_embeddings, validation_embeddings, *,
         verify_encoder_artifacts(artifact_roots[name], spec["artifacts"])
 
     # This validates all manifest splits without looking at held-out features.
-    speech, text, _, _ = align_embeddings(manifest, "train", train_embeddings)
-    check_speech, check_text, _, _ = align_embeddings(
+    speech, text, train_masks, _ = align_embeddings(manifest, "train", train_embeddings)
+    check_speech, check_text, validation_masks, _ = align_embeddings(
         manifest, "validation", validation_embeddings)
+    pins = None
+    if "text" in encoders:
+        spec = encoders["text"]
+        pins = spec.get("transcript_sha256")
+        frozen_transcript_digest({"transcript_sha256": pins}, "train")
+        if (spec.get("family") != "bert" or type(spec.get("max_length")) is not int
+                or spec["max_length"] < 2):
+            raise ValueError("Invalid frozen text encoder specification")
+        verify_inventory(artifact_roots["text"], spec["artifacts"])
+        if not train_masks[:, 1].any() or not validation_masks[:, 1].any():
+            raise ValueError("Multimodal fitting requires text in train and validation")
     if speech.shape[1] != check_speech.shape[1] or text.shape[1] != check_text.shape[1]:
         raise ValueError("Train and validation embedding dimensions differ")
     classes = len(manifest["labels"])
@@ -64,7 +77,13 @@ def fit_and_freeze(manifest, train_embeddings, validation_embeddings, *,
         "training": {"optimizer": "Adam", "learning_rate": float(learning_rate),
                      "epochs": epochs, "batch_size": batch_size},
     }
+    if pins is not None:
+        config["transcript_sha256"] = dict(pins)
     device = torch.device(device)
+    if device.type not in ("cpu", "cuda"):
+        raise ValueError("Expected CPU or PyTorch CUDA/ROCm device")
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA/ROCm device requested but unavailable")
     cuda_devices = ([device.index if device.index is not None
                      else torch.cuda.current_device()] if device.type == "cuda" else [])
     old_precision = torch.get_float32_matmul_precision()
@@ -90,6 +109,8 @@ def fit_and_freeze(manifest, train_embeddings, validation_embeddings, *,
     if fit["selection_rule"] != (
             "validation macro-F1, then UAR, earliest epoch"):
         raise ValueError("Training selection policy changed")
+    for name, spec in encoders.items():
+        verify_encoder_artifacts(artifact_roots[name], spec["artifacts"])
     payload = io.BytesIO()
     torch.save({"architecture": architecture, "model_state_dict": model.state_dict()},
                payload)

@@ -1,7 +1,6 @@
-"""Prepare train/validation embeddings from a verified local speech encoder.
+"""Prepare train/validation speech or speech/text embeddings.
 
-This is a speech-only baseline until independently verified text features
-are supplied. Held-out waveforms are never decoded here.
+Held-out waveforms and test transcripts are never decoded here.
 Maintainer: Shahab Baloochi.
 """
 import argparse
@@ -15,7 +14,9 @@ import torch
 
 from neuroforge.acoustic_baseline import acoustic_vector
 from neuroforge.frozen_speech import FrozenSpeechEncoder, SNAPSHOT_FILES
+from neuroforge.frozen_text import FrozenTextEncoder, verify_inventory
 from neuroforge.fusion_manifest import partition_rows
+from neuroforge.fusion_transcripts import attach_text, load_pinned_transcripts
 from neuroforge.speech_dataset import load_prepared_audio
 
 
@@ -31,13 +32,29 @@ def _hash_file(path):
 
 
 def extract_development_embeddings(manifest, dataset_root, encoder_dir, *,
-                                   representation="last4", device="cpu"):
+                                   representation="last4", device="cpu",
+                                   text_encoder_dir=None, text_artifacts=None,
+                                   transcript_pins=None, train_transcripts=None,
+                                   validation_transcripts=None, text_max_length=128):
     """Read only train/validation waveforms after manifest/snapshot verification."""
     if representation not in REPRESENTATIONS:
         raise ValueError("Unsupported frozen speech representation")
     # Validate all split metadata before touching model files or waveforms.
     rows = {split: partition_rows(manifest, split)
             for split in ("train", "validation")}
+    text_options = (text_encoder_dir, text_artifacts, transcript_pins,
+                    train_transcripts, validation_transcripts)
+    use_text = any(value is not None for value in text_options)
+    transcripts = {}
+    if use_text:
+        if any(value is None for value in text_options):
+            raise ValueError("All text encoder, transcript and digest inputs are required")
+        transcripts = {
+            split: load_pinned_transcripts(path, manifest, split, transcript_pins)
+            for split, path in (("train", train_transcripts),
+                                ("validation", validation_transcripts))
+        }
+        verify_inventory(text_encoder_dir, text_artifacts)
     directory = Path(encoder_dir).resolve(strict=True)
     inventories = {filename: _hash_file(directory / filename)
                    for filename in SNAPSHOT_FILES}
@@ -53,6 +70,9 @@ def extract_development_embeddings(manifest, dataset_root, encoder_dir, *,
         torch.set_float32_matmul_precision("highest")
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
+        text_encoder = (FrozenTextEncoder(
+            text_encoder_dir, device=device, max_length=text_max_length,
+            expected_artifacts=text_artifacts) if use_text else None)
         for split in ("train", "validation"):
             mapping = {}
             for row in rows[split]:
@@ -68,6 +88,10 @@ def extract_development_embeddings(manifest, dataset_root, encoder_dir, *,
                     torch.as_tensor(vector, dtype=torch.float32),
                     torch.zeros(1, dtype=torch.float32),
                     torch.tensor([True, False]))
+            if text_encoder is not None:
+                mapping = attach_text(
+                    manifest, split, mapping, transcripts[split], text_encoder,
+                    expected_transcript_sha256=transcript_pins[split])
             result[split] = mapping
     finally:
         torch.set_float32_matmul_precision(old_precision)
@@ -79,6 +103,13 @@ def extract_development_embeddings(manifest, dataset_root, encoder_dir, *,
     metadata = {
         "speech": {"family": encoder.family, "snapshot_sha256": encoder.fingerprint,
                    "representation": representation, "artifacts": inventories}}
+    if use_text:
+        verify_inventory(text_encoder_dir, text_artifacts)
+        metadata["text"] = {
+            "family": "bert", "artifacts": dict(text_artifacts),
+            "max_length": text_max_length,
+            "transcript_sha256": dict(transcript_pins),
+        }
     return result, metadata
 
 
@@ -89,15 +120,30 @@ def main(argv=None):
     parser.add_argument("--encoder-dir", type=Path, required=True)
     parser.add_argument("--representation", choices=REPRESENTATIONS, default="last4")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--text-encoder-dir", type=Path)
+    parser.add_argument("--text-artifacts-json", type=Path)
+    parser.add_argument("--transcript-pins-json", type=Path)
+    parser.add_argument("--train-transcripts", type=Path)
+    parser.add_argument("--validation-transcripts", type=Path)
+    parser.add_argument("--text-max-length", type=int, default=128)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     output = args.output_dir.resolve()
     if output.exists() or args.output_dir.is_symlink():
         raise ValueError("Output directory already exists")
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    def read_optional(path):
+        return json.loads(path.read_text(encoding="utf-8")) if path else None
+
     embeddings, inventory = extract_development_embeddings(
         manifest, args.dataset_root, args.encoder_dir,
-        representation=args.representation, device=args.device)
+        representation=args.representation, device=args.device,
+        text_encoder_dir=args.text_encoder_dir,
+        text_artifacts=read_optional(args.text_artifacts_json),
+        transcript_pins=read_optional(args.transcript_pins_json),
+        train_transcripts=args.train_transcripts,
+        validation_transcripts=args.validation_transcripts,
+        text_max_length=args.text_max_length)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".embeddings-staging-", dir=output.parent) as tmp:
         stage = Path(tmp)
@@ -110,7 +156,7 @@ def main(argv=None):
         if output.exists() or args.output_dir.is_symlink():
             raise ValueError("Output directory appeared during extraction")
         stage.rename(output)
-    print("Saved train and validation speech-only embeddings:", output)
+    print("Saved train and validation embeddings:", output)
 
 
 if __name__ == "__main__":
