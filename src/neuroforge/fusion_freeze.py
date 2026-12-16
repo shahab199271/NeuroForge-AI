@@ -58,6 +58,9 @@ def freeze_fusion(*, checkpoint: bytes, manifest: dict, validation: dict,
         frozen_transcript_digest(config, "train")
         if "text" not in encoders:
             raise ValueError("Frozen text encoder provenance required")
+        embedded_pins = encoders["text"].get("transcript_sha256")
+        if embedded_pins is not None and embedded_pins != config["transcript_sha256"]:
+            raise ValueError("Text encoder and frozen transcript digests differ")
     if config.get("representation") != "speech-text embeddings":
         raise ValueError("Invalid fusion representation")
     if config.get("selection_rule") != "validation macro_f1":

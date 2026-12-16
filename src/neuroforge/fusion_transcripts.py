@@ -1,6 +1,7 @@
 """Partition-local transcript alignment for frozen fusion. Maintainer: Shahab Baloochi."""
 import hashlib
 import json
+from pathlib import Path
 
 import torch
 
@@ -13,6 +14,37 @@ def transcript_digest(transcripts):
     return hashlib.sha256(payload).hexdigest()
 
 
+def validate_transcripts(manifest, split, transcripts, expected_sha256):
+    """Check exact partition membership and a separately recorded digest."""
+    rows = partition_rows(manifest, split)
+    ids = {row.utterance_id for row in rows}
+    if not isinstance(transcripts, dict) or set(transcripts) != ids:
+        raise ValueError("Transcript IDs must match partition")
+    if any(value is not None and (not isinstance(value, str) or not value.strip())
+           for value in transcripts.values()):
+        raise ValueError("Invalid transcript")
+    if transcript_digest(transcripts) != expected_sha256:
+        raise ValueError("Transcript digest mismatch")
+    return rows
+
+
+def load_pinned_transcripts(path, manifest, split, pins):
+    """Read one partition-local JSON map; reject duplicate JSON keys."""
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate transcript ID")
+            result[key] = value
+        return result
+
+    transcripts = json.loads(Path(path).read_text(encoding="utf-8"),
+                             object_pairs_hook=unique_pairs)
+    expected = frozen_transcript_digest({"transcript_sha256": pins}, split)
+    validate_transcripts(manifest, split, transcripts, expected)
+    return transcripts
+
+
 def attach_text(manifest, split, speech_embeddings, transcripts, encoder, *,
                 expected_transcript_sha256):
     """Attach explicitly supplied transcripts; never infer text from emotion labels.
@@ -20,21 +52,18 @@ def attach_text(manifest, split, speech_embeddings, transcripts, encoder, *,
     Missing transcripts are represented by None, not by an empty embedding.
     Callers must supply a partition-local, independently pinned transcript map.
     """
-    rows = partition_rows(manifest, split)
-    ids = {row.utterance_id for row in rows}
-    if set(speech_embeddings) != ids or set(transcripts) != ids:
-        raise ValueError("Transcript and speech IDs must match partition")
-    if any(value is not None and (not isinstance(value, str) or not value.strip())
-           for value in transcripts.values()):
-        raise ValueError("Invalid transcript")
-    if transcript_digest(transcripts) != expected_transcript_sha256:
-        raise ValueError("Transcript digest mismatch")
+    rows = validate_transcripts(manifest, split, transcripts, expected_transcript_sha256)
+    if set(speech_embeddings) != {row.utterance_id for row in rows}:
+        raise ValueError("Speech IDs must match partition")
+    # Fail before any text inference if a late row has an invalid modality mask.
+    for row in rows:
+        _, _, mask = speech_embeddings[row.utterance_id]
+        if mask.dtype != torch.bool or mask.shape != (2,) or mask.tolist() != [True, False]:
+            raise ValueError("Expected speech-only input")
     result = {}
     for row in rows:
         key = row.utterance_id
-        speech, _, mask = speech_embeddings[key]
-        if mask.dtype != torch.bool or mask.shape != (2,) or mask.tolist() != [True, False]:
-            raise ValueError("Expected speech-only input")
+        speech, _, _ = speech_embeddings[key]
         value = transcripts[key]
         vector = (torch.zeros(encoder.hidden_size) if value is None
                   else encoder.encode(value))

@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import platform
 import tempfile
+import time
 
 import torch
 
@@ -63,12 +64,20 @@ def main(argv=None):
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--transcript-pins-json", type=Path)
+    parser.add_argument("--measure-performance", action="store_true")
     args = parser.parse_args(argv)
     output = args.output_dir.resolve()
     if output.exists() or args.output_dir.is_symlink():
         raise ValueError("Output directory already exists; choose a fresh path")
     manifest = _json(args.manifest)
     encoders = _json(args.encoders_json)
+    if "text" in encoders:
+        if (args.transcript_pins_json is None or
+                _json(args.transcript_pins_json) != encoders["text"].get("transcript_sha256")):
+            raise ValueError("Independent transcript pins must match embedding metadata")
+    elif args.transcript_pins_json is not None:
+        raise ValueError("Transcript pins require a text encoder")
     dependencies = {
         "python": platform.python_version(),
         "torch": str(torch.__version__),
@@ -76,6 +85,13 @@ def main(argv=None):
         "sklearn": importlib.metadata.version("scikit-learn"),
         "transformers": importlib.metadata.version("transformers"),
     }
+    device = torch.device(args.device)
+    if args.measure_performance and device.type == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA/ROCm device requested but unavailable")
+        torch.cuda.synchronize(device)
+        torch.cuda.reset_peak_memory_stats(device)
+    start = time.perf_counter()
     result = fit_and_freeze(
         manifest, _embeddings(args.train_embeddings),
         _embeddings(args.validation_embeddings),
@@ -83,6 +99,21 @@ def main(argv=None):
         dependencies=dependencies, source_revision=args.source_revision,
         hidden=args.hidden, epochs=args.epochs, batch_size=args.batch_size,
         learning_rate=args.learning_rate, seed=args.seed, device=args.device)
+    performance = None
+    if args.measure_performance:
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        performance = {
+            "scope": "fit CLI embedding load, fitting, validation and freeze",
+            "elapsed_seconds": time.perf_counter() - start,
+            "freeze_sha256": result["digest"],
+            "source_revision": args.source_revision,
+            "device": str(device), "torch": str(torch.__version__),
+            "cuda_runtime": torch.version.cuda, "hip_runtime": torch.version.hip,
+            "gpu_name": (torch.cuda.get_device_name(device) if device.type == "cuda" else None),
+            "peak_gpu_allocated_bytes": (torch.cuda.max_memory_allocated(device)
+                                         if device.type == "cuda" else None),
+        }
     output.parent.mkdir(parents=True, exist_ok=True)
     # Write all evidence privately before publishing the directory in one rename.
     with tempfile.TemporaryDirectory(prefix=".fusion-staging-", dir=output.parent) as tmp:
@@ -98,6 +129,8 @@ def main(argv=None):
                 ("validation.json", result["fit"]["validation"]),
                 ("fit_history.json", result["fit"])):
             _save_json(stage / name, value)
+        if performance is not None:
+            _save_json(stage / "performance.json", performance)
         with (stage / "freeze.sha256").open("x", encoding="ascii") as handle:
             handle.write(result["digest"] + "\n")
         if output.exists() or args.output_dir.is_symlink():
