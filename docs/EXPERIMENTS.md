@@ -1,5 +1,7 @@
 # Experiment plan
 
+Maintainer: Shahab Baloochi.
+
 This document specifies **how to collect evidence**. It does not claim that any experiments have already run.
 
 ## Fixed conditions

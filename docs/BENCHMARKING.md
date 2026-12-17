@@ -1,5 +1,7 @@
 # Benchmark methodology
 
+Maintainer: Shahab Baloochi.
+
 `python -m neuroforge.benchmark` measures **sequential, batch=1, end-to-end client-side inference**, not FastAPI server load or concurrent throughput.
 
 ```bash

@@ -1,3 +1,6 @@
+# NeuroForge AI
+# Maintainer: Shahab Baloochi
+
 """Speech/text embedding fusion and quality-constrained student training."""
 import math
 

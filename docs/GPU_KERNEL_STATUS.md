@@ -1,5 +1,7 @@
 # Numerical kernel capability register
 
+Maintainer: Shahab Baloochi.
+
 This document indexes the implemented numerical operators and their
 technical contracts. Current execution evidence is maintained in the
 [consolidated validation report](VALIDATION_REPORT.md).

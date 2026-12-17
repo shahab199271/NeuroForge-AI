@@ -1,5 +1,7 @@
 # Packed symmetric INT4
 
+Maintainer: Shahab Baloochi.
+
 The format stores signed two's-complement codes in [-7, 7], reserving -8.
 Column 2j occupies the low nibble of byte j; column 2j+1 occupies the high
 nibble. Each row is packed independently, with zero high-nibble padding for

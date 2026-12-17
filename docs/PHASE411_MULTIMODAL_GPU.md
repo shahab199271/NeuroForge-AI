@@ -8,17 +8,33 @@ Do not download or publish private transcripts, weights, or datasets through CI.
 
 ## Prerequisites and preparation
 
-Use a clean checkout and the repository's documented Python environment with
-PyTorch, NumPy, scikit-learn, Transformers and audio dependencies. Install the
-PyTorch build appropriate to the local driver (CUDA or ROCm). PyTorch uses
-`cuda:0` for both backends. Verify:
+Use Python 3.10+ (CI uses 3.11) and activate a GPU environment with the
+site-supported CUDA or ROCm PyTorch build (minimum PyTorch 2.2) **before**
+installing the remaining dependencies. Do not replace a working cluster GPU
+build with an arbitrary CPU or CUDA wheel. PyTorch uses `cuda:0` for both
+CUDA and ROCm. From the repository directory:
 
 ```bash
-python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.version.hip); assert torch.cuda.is_available(); print(torch.cuda.get_device_name(0))'
+python -m pip install -r requirements.txt
+python -m pip check
+python -m neuroforge.gpu_preflight --device cuda:0
 export PYTHONPATH="$PWD/src"
 export SOURCE_REVISION="$(git rev-parse HEAD)"
 git diff --exit-code
 ```
+
+For a downloaded ZIP without Git metadata, set SOURCE_REVISION to the exact
+40-character commit SHA of the archive URL instead of using git rev-parse.
+Use a fresh, unmodified archive. Prefer a pinned Git checkout when possible.
+
+After setting the local model paths, repeat preflight with
+`--speech-dir "$SPEECH_DIR"` and (for multimodal only)
+`--text-dir "$TEXT_DIR"`. Preflight checks dependencies, a real FP32 device
+operation and required local snapshot files; it does not load model weights
+or certify accuracy. The speech snapshot requires config.json,
+preprocessor_config.json and an unsharded model.safetensors; the BERT snapshot
+requires config.json, tokenizer.json, tokenizer_config.json and model.safetensors.
+Do not start a full experiment if preflight fails.
 
 Generate each speaker-disjoint manifest separately, with the actual acquired
 release/version and verified file count. RAVDESS refers to the 1,440 speech audio

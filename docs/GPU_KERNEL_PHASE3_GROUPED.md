@@ -1,5 +1,7 @@
 # Group-wise and per-channel INT8 quantization
 
+Maintainer: Shahab Baloochi.
+
 The grouped format stores signed INT8 codes in the original tensor shape and FP32
 scales of shape `(..., ceil(D / group_size))`, where D is the last dimension.
 Groups never cross row boundaries. Partial final groups are masked on Triton and

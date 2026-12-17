@@ -1,5 +1,7 @@
 # Pre-results engineering audit
 
+Maintainer: Shahab Baloochi.
+
 Historical audit date: 2026-11-20. This file records the initial planning snapshot; use the [current validation report](VALIDATION_REPORT.md) for updated evidence. Results are deliberately omitted: no claim of trained checkpoints or validated inference acceleration.
 
 ## Verified in the public GitHub repository
