@@ -1,5 +1,7 @@
 # GPU Kernel Lab — Phase 1
 
+Maintainer: Shahab Baloochi.
+
 This additive overlay targets the existing `src/neuroforge` layout. Existing training,
 PEFT, distillation, evaluation, serving and benchmark entry points remain untouched.
 Triton is optional; install a CUDA-compatible PyTorch/Triton pair in a Linux/WSL2

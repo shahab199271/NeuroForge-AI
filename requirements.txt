@@ -1,0 +1,5 @@
+# NeuroForge AI — Maintainer: Shahab Baloochi
+# Install the appropriate CUDA/ROCm PyTorch build first on GPU systems.
+# Runtime, speech, reports and optional process memory monitoring.
+# pyproject.toml remains the single source of dependency version constraints.
+-e .[speech,reports,monitoring]

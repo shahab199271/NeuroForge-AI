@@ -1,5 +1,7 @@
 # Phase 2 — advanced kernels and performance analysis
 
+Maintainer: Shahab Baloochi.
+
 Adds residual RMSNorm (returns both rounded residual sum and normalized output),
 split-half RoPE with explicit half-width cosine/sine tables, and tiled 2-D GEMM.
 GEMM tunes three tile configurations by shape, dtype and GPU capability. Initial

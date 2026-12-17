@@ -1,3 +1,6 @@
+# NeuroForge AI
+# Maintainer: Shahab Baloochi
+
 """Regression tests for frozen corpus orchestration."""
 import pytest
 

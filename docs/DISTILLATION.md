@@ -1,5 +1,7 @@
 # Teacher–student distillation protocol
 
+Maintainer: Shahab Baloochi.
+
 ## What is implemented
 
 `python -m neuroforge.distillation` loads a frozen **Qwen2.5-1.5B-Instruct** teacher and a **Qwen2.5-0.5B-Instruct** student. It verifies that the model tokenizers share an identical token→ID mapping and that the output-vocabulary dimensions agree. A LoRA adapter is attached **only to the student**.

@@ -1,5 +1,7 @@
 # Quantization error analysis (phase 3.6)
 
+Maintainer: Shahab Baloochi.
+
 This offline diagnostic measures grouped INT8 and packed INT4 weight
 reconstruction and matrix output errors, with explicit FP32, FP16 or BF16
 operand policies. It does not change the existing kernels or claim GPU

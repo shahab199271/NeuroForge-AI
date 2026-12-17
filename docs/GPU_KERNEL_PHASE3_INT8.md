@@ -1,5 +1,7 @@
 # Row-wise symmetric INT8 quantization
 
+Maintainer: Shahab Baloochi.
+
 First milestone of the low-precision kernel lab. The public operators are
 `quantize_int8(x, backend=...)` and `dequantize_int8(q, scale, backend=...)`
 in `neuroforge.kernels.quantization`. Existing model paths are unchanged.

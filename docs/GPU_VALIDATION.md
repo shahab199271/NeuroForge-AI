@@ -1,5 +1,7 @@
 # GPU validation protocol
 
+Maintainer: Shahab Baloochi.
+
 ## Scope and environment
 
 This protocol defines a controlled hardware experiment. Consult the

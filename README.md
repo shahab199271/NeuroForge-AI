@@ -4,11 +4,11 @@
 
 **Model Adaptation · GPU Kernel Engineering · Multimodal Emotion Research**
 
-Maintained by **Shahab Baloochi**
+Maintained by **Shahab Alaedin Baloochi (Shahab Baloochi)**
 
 [![Python quality checks](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shahab199271/NeuroForge-AI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)](LICENSE)
-[![Development status](https://img.shields.io/badge/Phase-4.4c-2563EB?style=flat-square)](docs/ACCURACY_FIRST_ROADMAP.md)
+[![Development status](https://img.shields.io/badge/Phase-4.12-2563EB?style=flat-square)](docs/ACCURACY_FIRST_ROADMAP.md)
 
 **Core computing & model engineering**
 
@@ -45,7 +45,9 @@ compression and deployment.
 
 ### Engineering dashboard
 
-Recorded snapshot: **CI #442 · 6 December 2026**
+Latest completed reference: **[CI #654](https://github.com/shahab199271/NeuroForge-AI/actions/runs/49923178458)** — 907 passed, 112 skipped, zero failures. GPU/corpus results are not yet measured.
+
+Historical engineering snapshot: **CI #442 · 6 December 2026**
 
 | Passing tests | Numerical property examples | CPU-facing kernel coverage | Matched configurations |
 | :---: | :---: | :---: | :---: |
@@ -70,8 +72,8 @@ flowchart TD
     E --> G["Speech classification and validation"]
     F --> G
     B --> H["Evaluation and serving"]
-    G -. research roadmap .-> I["Speech + text fusion"]
-    I -. research roadmap .-> J["Quality-constrained optimization"]
+    G --> I["Speech + text fusion and freeze"]
+    I --> J["Validation-only compression and precision comparison"]
     K["Numerical kernel and quantization lab"] -. integration roadmap .-> J
 ```
 
@@ -114,11 +116,23 @@ Python 3.10+.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e '.[dev,speech]'
+python -m pip install -r requirements-dev.txt
 pytest -q
 ```
 
 For QLoRA add the `qlora` extra in a compatible CUDA environment.
+
+### GPU speech experiments
+
+Activate an existing compatible CUDA/ROCm PyTorch environment first. From the repository directory:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip check
+python -m neuroforge.gpu_preflight --device cuda:0
+```
+
+See the [complete offline GPU runbook](docs/PHASE411_MULTIMODAL_GPU.md) for speaker-disjoint RAVDESS and CREMA-D, local model snapshots, independent freeze digests, and held-out evaluation. See the [development-only deployment comparison](docs/PHASE412_DEPLOYMENT_COMPARISON.md) for distillation, CPU dynamic INT8 and GPU FP16/BF16. These methods require real local datasets, model weights, and hardware; CPU CI does not certify GPU accuracy or latency.
 
 ### Language-model adaptation
 
@@ -190,6 +204,6 @@ coverage, experiment scope and hardware evidence are maintained in the
 The original repository code is released under the [MIT License](LICENSE).
 Models and datasets retain their upstream terms; RAVDESS is non-commercial
 research data under CC BY-NC-SA 4.0. Do not commit credentials, private
-recordings, corpus copies or model checkpoints. See [provenance](docs/ORIGIN.md).
+recordings, corpus copies or model checkpoints. See [provenance](docs/ORIGIN.md) and [maintainer attribution](AUTHORS.md).
 
 Maintained by **Shahab Baloochi**.

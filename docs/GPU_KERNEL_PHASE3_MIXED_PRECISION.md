@@ -1,5 +1,7 @@
 # Explicit mixed-precision policy for packed INT4 GEMM
 
+Maintainer: Shahab Baloochi.
+
 Phase 3.5 adds an opt-in wrapper around the phase 3.4 GEMM. Existing
 `int4_matmul` calls retain their behavior. The packed weight layout, FP32
 scales and default Triton tile geometry are unchanged. This is floating-point

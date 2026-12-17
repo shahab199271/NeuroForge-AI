@@ -1,0 +1,3 @@
+# NeuroForge AI — Maintainer: Shahab Baloochi
+# Full development/test environment.
+-e .[dev,speech,reports,monitoring]

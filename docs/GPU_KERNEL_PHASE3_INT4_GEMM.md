@@ -1,5 +1,7 @@
 # Fused packed INT4 weight-only GEMM
 
+Maintainer: Shahab Baloochi.
+
 `int4_matmul(a, packed, scales, group_size=128, backend='auto')` computes
 `A @ W.T` with activations `[M,K]`, packed weights `[N,ceil(K/2)]`, and FP32
 scales `[N,ceil(K/group_size)]`. The output is `[M,N]` in FP32. Weights follow
