@@ -7,7 +7,25 @@ documents describe implementation contracts; their dated CI snapshots are
 not current readiness claims. Use this report rather than repeating
 device-specific status throughout the repository.
 
-## Current verified snapshot — 6 December 2026
+## Current verified snapshot — 17 December 2026
+
+[Post-merge CI](https://github.com/shahab199271/NeuroForge-AI/actions/runs/50045337637)
+succeeded on `83ba42e4a9d157a2ae0b7a53ea0876523ce62163` after
+[PR #39](https://github.com/shahab199271/NeuroForge-AI/pull/39).
+The [job log](https://github.com/shahab199271/NeuroForge-AI/actions/runs/50045337637/job/154277787183)
+records 909 passed, 112 skipped, 9 warnings in the full regression suite.
+Compilation, lint, scoped type checking, dependency checks and coverage gates
+succeeded. The runtime preflight in CI was CPU-only.
+
+The [offline multimodal GPU runbook](PHASE411_MULTIMODAL_GPU.md) describes
+speaker-disjoint corpus import, transcript pins, development-only fitting,
+independent freeze digest recording and held-out evaluation. The repository
+contains fusion, compression and deployment modules; their presence and CPU
+regression results do not establish hardware acceptance or model quality.
+Real-corpus Accuracy, macro-F1, UAR, training time, inference latency and
+peak GPU memory remain unmeasured in this evidence register.
+
+## Historical verified snapshot — 6 December 2026
 
 [CI #442](https://github.com/shahab199271/NeuroForge-AI/actions/runs/47657604976) succeeded on `090aa45602bc43dd140643e73fe66a7d719e399b`; [PR #29](https://github.com/shahab199271/NeuroForge-AI/pull/29) merged as `ddaed99c90bbabfcc2b47d5707bcb714f4657036`.
 
@@ -63,7 +81,7 @@ linked execution and is not a measurement of model accuracy.
 | NVIDIA CUDA / Triton | Dedicated device acceptance and Compute Sanitizer evidence not yet recorded |
 | Full-size LoRA, QLoRA and distillation | Real-corpus training and held-out results not yet recorded |
 | Speech emotion recognition | Synthetic fixtures and tiny architecture checks; real-corpus accuracy not yet recorded |
-| Cross-corpus and multimodal model | Research roadmap |
+| Cross-corpus and multimodal model | Offline fusion pipeline implemented; real-corpus validation not recorded |
 | End-to-end acceleration and memory | Report only after matched quality and hardware experiments |
 
 The [GPU validation protocol](GPU_VALIDATION.md) defines the eventual
